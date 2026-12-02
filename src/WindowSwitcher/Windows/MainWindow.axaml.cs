@@ -56,6 +56,7 @@ public partial class MainWindow : Window, IFloatingWindowHost
         InitializeComponent();
 
         PropertyChanged += OnWindowPropertyChanged;
+        Resized += OnDiagResized; // TEMP DIAG (resize bug): remove before commit.
 
         WinAccessorBase = AppServiceProvider.GetRequiredService<WinAccessorBase>();
         PreviewFrameProvider = AppServiceProvider.GetRequiredService<IPreviewFrameProvider>();
@@ -525,6 +526,35 @@ public partial class MainWindow : Window, IFloatingWindowHost
     private void WindowsConfigsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         _floatingWindowRegistry.SynchronizeWithCollectionChange(e, ViewModel.WindowsConfigs);
+        // TEMP DIAG (resize bug): remove before commit.
+        LogSizeDiagnostics($"list {e.Action} count={ViewModel.WindowsConfigs.Count}");
+        Dispatcher.UIThread.Post(
+            () => LogSizeDiagnostics("list +background"),
+            DispatcherPriority.Background
+        );
+        DispatcherTimer.RunOnce(() => LogSizeDiagnostics("list +1s"), TimeSpan.FromSeconds(1));
+    }
+
+    // TEMP DIAG (resize bug): remove before commit.
+    private void OnDiagResized(object? sender, WindowResizedEventArgs e)
+    {
+        LogSizeDiagnostics($"resized arg={e.ClientSize} reason={e.Reason}");
+    }
+
+    // TEMP DIAG (resize bug): remove before commit.
+    private void LogSizeDiagnostics(string step)
+    {
+        Logger.Information(
+            "[diag] {Step}: client={ClientSize} frame={FrameSize} bounds={Bounds} height={Height} desired={Desired} stc={SizeToContent} scaling={Scaling}",
+            step,
+            ClientSize,
+            FrameSize,
+            Bounds,
+            Height,
+            DesiredSize,
+            SizeToContent,
+            RenderScaling
+        );
     }
 
     public void ApplySettings()

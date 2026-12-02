@@ -2,7 +2,7 @@ SOLUTION := Window-Switcher.slnx
 APP_PROJECT := src/WindowSwitcher/WindowSwitcher.csproj
 TEST_PROJECT := src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj
 COVERAGE_DIR := artifacts/coverage
-SENTRY_TELEMETRY ?= true
+SENTRY_TELEMETRY ?= false
 TELEMETRY_DISTRIBUTION_CHANNEL ?= source
 TELEMETRY_PACKAGE_KIND ?= unpackaged
 MSBUILD_SENTRY_PROPERTY := -p:EnableSentryTelemetry=$(SENTRY_TELEMETRY) -p:TelemetryDistributionChannel=$(TELEMETRY_DISTRIBUTION_CHANNEL) -p:TelemetryPackageKind=$(TELEMETRY_PACKAGE_KIND)

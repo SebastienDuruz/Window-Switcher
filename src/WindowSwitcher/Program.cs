@@ -63,6 +63,11 @@ static class Program
 
     private static X11RenderingMode[] CreateLinuxRenderingModes()
     {
+        // TEMP DIAG (resize bug): remove before commit.
+        string? forcedRenderer = Environment.GetEnvironmentVariable("WS_DIAG_X11_RENDERER");
+        if (Enum.TryParse(forcedRenderer, ignoreCase: true, out X11RenderingMode forcedMode))
+            return [forcedMode, X11RenderingMode.Software];
+
         return LinuxEglPlatformConfigurator.IsX11Configured
             ?
             [
