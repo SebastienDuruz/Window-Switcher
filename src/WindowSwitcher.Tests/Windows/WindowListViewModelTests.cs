@@ -110,6 +110,43 @@ public sealed class WindowListViewModelTests
     }
 
     [Fact]
+    public async Task ShowEmptyState_IsHidden_UntilAWindowListHasBeenRead()
+    {
+        var snapshotProvider = new FakeWindowSnapshotProvider(null);
+        using var sut = CreateViewModel(snapshotProvider);
+        await sut.FetchWindowsWithFiltersAsync();
+        Assert.False(sut.HasWindows);
+        Assert.False(sut.ShowEmptyState);
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        snapshotProvider.Windows = [];
+        await sut.FetchWindowsWithFiltersAsync();
+
+        Assert.True(sut.ShowEmptyState);
+        Assert.Contains(nameof(WindowListViewModel.ShowEmptyState), changed);
+    }
+
+    [Fact]
+    public async Task ShowEmptyState_FollowsTheWindowList_OnceLoaded()
+    {
+        var snapshotProvider = new FakeWindowSnapshotProvider([
+            new WindowConfig { WindowId = "1", WindowTitle = "Game client" },
+        ]);
+        using var sut = CreateViewModel(snapshotProvider);
+        await sut.FetchWindowsWithFiltersAsync();
+        Assert.False(sut.ShowEmptyState);
+        var changed = new List<string?>();
+        sut.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+
+        snapshotProvider.Windows = [];
+        await sut.FetchWindowsWithFiltersAsync();
+
+        Assert.True(sut.ShowEmptyState);
+        Assert.Contains(nameof(WindowListViewModel.ShowEmptyState), changed);
+    }
+
+    [Fact]
     public void ActiveWindowId_NotifiesItsChanges()
     {
         using var sut = CreateViewModel(new FakeWindowSnapshotProvider([]));

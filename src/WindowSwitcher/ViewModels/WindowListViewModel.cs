@@ -22,6 +22,9 @@ public partial class WindowListViewModel : ObservableObject, IDisposable
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
 
+    // Written on the dispatcher thread only, together with the window list.
+    private bool _hasLoadedWindows;
+
     [ObservableProperty]
     private ObservableCollection<WindowConfig> _windowsConfigs = new();
 
@@ -36,6 +39,14 @@ public partial class WindowListViewModel : ObservableObject, IDisposable
     /// Gets whether at least one window matches the filters.
     /// </summary>
     public bool HasWindows => WindowsConfigs.Count > 0;
+
+    /// <summary>
+    /// Gets whether the "no window matches" message is shown: only once a first window list
+    /// has been read. Showing it before would make the main window open tall and shrink as
+    /// soon as the windows arrive; that resize at startup can leave the window drawn squashed
+    /// under XWayland with the Vulkan renderer.
+    /// </summary>
+    public bool ShowEmptyState => _hasLoadedWindows && !HasWindows;
 
     public HashSet<string> TempWindowIdsBlacklist { get; } = new(StringComparer.Ordinal);
 
@@ -84,7 +95,7 @@ public partial class WindowListViewModel : ObservableObject, IDisposable
         if (oldValue is not null)
             oldValue.CollectionChanged -= OnWindowsConfigsCollectionChanged;
         newValue.CollectionChanged += OnWindowsConfigsCollectionChanged;
-        OnPropertyChanged(nameof(HasWindows));
+        NotifyWindowPresenceChanged();
     }
 
     private void OnWindowsConfigsCollectionChanged(
@@ -92,7 +103,22 @@ public partial class WindowListViewModel : ObservableObject, IDisposable
         NotifyCollectionChangedEventArgs e
     )
     {
+        NotifyWindowPresenceChanged();
+    }
+
+    private void NotifyWindowPresenceChanged()
+    {
         OnPropertyChanged(nameof(HasWindows));
+        OnPropertyChanged(nameof(ShowEmptyState));
+    }
+
+    private void MarkWindowsLoaded()
+    {
+        if (_hasLoadedWindows)
+            return;
+
+        _hasLoadedWindows = true;
+        OnPropertyChanged(nameof(ShowEmptyState));
     }
 
     public void Dispose()
@@ -194,7 +220,11 @@ public partial class WindowListViewModel : ObservableObject, IDisposable
             // their previews until the next successful snapshot.
             if (fetchedWindows is null)
                 return;
-            await _dispatcher.InvokeAsync(() => ApplyWindowsWithFilters(fetchedWindows));
+            await _dispatcher.InvokeAsync(() =>
+            {
+                ApplyWindowsWithFilters(fetchedWindows);
+                MarkWindowsLoaded();
+            });
         }
         finally
         {

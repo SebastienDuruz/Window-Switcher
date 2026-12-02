@@ -68,7 +68,7 @@
             <StackPanel Margin="8,18"
                         Spacing="4"
                         HorizontalAlignment="Center"
-                        IsVisible="{Binding !WindowList.HasWindows}">
+                        IsVisible="{Binding WindowList.ShowEmptyState}">
                 <TextBlock HorizontalAlignment="Center"
                            FontSize="13"
                            Text="No window matches your filters." />
