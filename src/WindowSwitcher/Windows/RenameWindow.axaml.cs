@@ -40,7 +40,7 @@ public partial class RenameWindow : Window
         return !string.IsNullOrWhiteSpace(renamedTitle);
     }
 
-    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         ViewModel.CancelSession();
         _ = _windowService.HandleClosing(this, e);

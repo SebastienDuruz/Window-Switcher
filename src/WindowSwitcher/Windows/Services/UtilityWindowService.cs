@@ -1,5 +1,4 @@
 using System;
-using System.ComponentModel;
 using Avalonia.Controls;
 using WindowSwitcher.Lib.Data;
 
@@ -9,7 +8,7 @@ internal sealed class UtilityWindowService
 {
     public bool HandleClosing(
         Window window,
-        CancelEventArgs e,
+        WindowClosingEventArgs e,
         bool hideWhenCanceled = true,
         bool hideWhenAllowed = false
     )
@@ -17,7 +16,10 @@ internal sealed class UtilityWindowService
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(e);
 
-        e.Cancel = !StaticData.AppClosing;
+        // Avalonia asks owned windows first when their owner closes; canceling here
+        // would cancel the owner's close too, so the user would have to click twice.
+        bool ownerIsClosing = e.CloseReason == WindowCloseReason.OwnerWindowClosing;
+        e.Cancel = !StaticData.AppClosing && !ownerIsClosing;
         if ((e.Cancel && hideWhenCanceled) || (!e.Cancel && hideWhenAllowed))
             window.Hide();
 
