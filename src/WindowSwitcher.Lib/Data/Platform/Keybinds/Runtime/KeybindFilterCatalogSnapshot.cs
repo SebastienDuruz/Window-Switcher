@@ -30,6 +30,11 @@ internal sealed class KeybindFilterCatalogSnapshot
         return new KeybindFilterCatalogSnapshot(KeybindCatalogBuilder.Build(targets));
     }
 
+    public IReadOnlyCollection<KeyCombination> GetCombinations()
+    {
+        return _catalog.GetCombinations();
+    }
+
     public bool TryResolveTarget(KeyCombination combination, out string targetId)
     {
         return _catalog.TryResolveTarget(combination, out targetId);

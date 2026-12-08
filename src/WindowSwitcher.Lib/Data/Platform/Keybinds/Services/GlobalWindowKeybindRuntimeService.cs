@@ -17,6 +17,7 @@ public sealed class GlobalWindowKeybindRuntimeService
     private readonly IGlobalKeyboardListener _globalKeyboardListener;
     private readonly IWindowKeybindManager _keybindManager;
     private readonly IWindowKeybindActivator _activator;
+    private readonly INativeHotkeySource? _nativeHotkeySource;
     private readonly ILogger _logger;
     private readonly HashSet<KeybindModifier> _pressedModifiers = [];
     private readonly HashSet<KeybindPrimaryKey> _consumedPrimaryKeys = [];
@@ -54,6 +55,9 @@ public sealed class GlobalWindowKeybindRuntimeService
         _keybindManager = keybindManager;
         _activator = activator;
         _logger = logger;
+        _nativeHotkeySource = globalKeyboardListener as INativeHotkeySource;
+        if (_nativeHotkeySource is not null)
+            _nativeHotkeySource.HotkeyPressed += OnNativeHotkeyPressed;
         _keybindManager.BindingsChanged += OnBindingsChanged;
         RefreshCatalogSnapshot();
     }
@@ -76,6 +80,7 @@ public sealed class GlobalWindowKeybindRuntimeService
             RefreshCatalogSnapshotUnsafe();
             _globalKeyboardListener.InputFilter = this;
             IsRunning = true;
+            _nativeHotkeySource?.SetHotkeys(_catalogSnapshot.GetCombinations());
         }
 
         return Task.CompletedTask;
@@ -94,6 +99,7 @@ public sealed class GlobalWindowKeybindRuntimeService
             if (ReferenceEquals(_globalKeyboardListener.InputFilter, this))
                 _globalKeyboardListener.InputFilter = null;
 
+            _nativeHotkeySource?.SetHotkeys([]);
             ResetStateUnsafe();
             IsRunning = false;
         }
@@ -153,6 +159,8 @@ public sealed class GlobalWindowKeybindRuntimeService
 
         _isDisposed = true;
         _keybindManager.BindingsChanged -= OnBindingsChanged;
+        if (_nativeHotkeySource is not null)
+            _nativeHotkeySource.HotkeyPressed -= OnNativeHotkeyPressed;
 
         try
         {
@@ -195,6 +203,15 @@ public sealed class GlobalWindowKeybindRuntimeService
             return KeyboardFilterDecision.Forward();
 
         _consumedPrimaryKeys.Add(primaryKey);
+        if (_nativeHotkeySource?.IsHotkeyRegistered(combination) == true)
+        {
+            // The press must reach the system hotkey service: it swallows the key itself and
+            // reports it as WM_HOTKEY, which also lets this process move the foreground window.
+            // The activation starts from that notification; repeats and the release are still
+            // consumed here.
+            return KeyboardFilterDecision.Forward();
+        }
+
         _ = ActivateTargetAsync(targetId);
 
         return KeyboardFilterDecision.Consume(
@@ -247,11 +264,25 @@ public sealed class GlobalWindowKeybindRuntimeService
         _consumedPrimaryKeys.Clear();
     }
 
+    private void OnNativeHotkeyPressed(object? sender, KeyCombination combination)
+    {
+        string targetId;
+        lock (_syncRoot)
+        {
+            if (!IsRunning || !_catalogSnapshot.TryResolveTarget(combination, out targetId))
+                return;
+        }
+
+        _ = ActivateTargetAsync(targetId);
+    }
+
     private void RefreshCatalogSnapshot()
     {
         lock (_syncRoot)
         {
             RefreshCatalogSnapshotUnsafe();
+            if (IsRunning)
+                _nativeHotkeySource?.SetHotkeys(_catalogSnapshot.GetCombinations());
         }
     }
 

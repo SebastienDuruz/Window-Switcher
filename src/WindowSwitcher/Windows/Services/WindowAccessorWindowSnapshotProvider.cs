@@ -23,6 +23,7 @@ internal sealed class WindowAccessorWindowSnapshotProvider : IWindowSnapshotProv
         CancellationToken cancellationToken = default
     )
     {
-        return _winAccessorBase.TryGetWindowsAsync(cancellationToken);
+        // The periodic refresh also feeds the recent snapshot that keybinds resolve against.
+        return _winAccessorBase.RefreshWindowsAsync(cancellationToken);
     }
 }

@@ -276,6 +276,160 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
         };
     }
 
+    [Fact]
+    public async Task NativeHotkeys_FollowTheBindingsWhileRunning()
+    {
+        var listener = new FakeNativeHotkeyListener();
+        var manager = new FakeWindowKeybindManager();
+        var altTab = new KeyCombination { Alt = true, Key = KeybindPrimaryKey.Tab };
+        var f1 = new KeyCombination { Key = KeybindPrimaryKey.F1 };
+        manager.SetBindings(("builtin:next-client", altTab));
+        var activator = new FakeWindowKeybindActivator();
+        await using var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
+
+        Assert.Empty(listener.HotkeyRequests);
+
+        await sut.StartAsync();
+        Assert.Equal(new[] { altTab }, listener.HotkeyRequests[^1]);
+
+        manager.SetBindings(("builtin:next-client", altTab), ("builtin:previous-client", f1));
+        Assert.Equal(
+            new[] { altTab, f1 }.OrderBy(combination => combination.ToString()),
+            listener.HotkeyRequests[^1].OrderBy(combination => combination.ToString())
+        );
+
+        await sut.StopAsync();
+        Assert.Empty(listener.HotkeyRequests[^1]);
+
+        int requestCount = listener.HotkeyRequests.Count;
+        manager.SetBindings(("builtin:next-client", f1));
+        Assert.Equal(requestCount, listener.HotkeyRequests.Count);
+    }
+
+    [Fact]
+    public async Task ProcessEvent_LetsARegisteredHotkeyReachTheSystem_AndConsumesItsRelease()
+    {
+        var listener = new FakeNativeHotkeyListener();
+        var manager = new FakeWindowKeybindManager();
+        var altTab = new KeyCombination { Alt = true, Key = KeybindPrimaryKey.Tab };
+        manager.SetBindings(("builtin:next-client", altTab));
+        listener.RegisteredHotkeys.Add(altTab);
+        var activator = new FakeWindowKeybindActivator();
+        await using var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
+        await sut.StartAsync();
+
+        _ = sut.ProcessEvent(CreateWindowsEvent("VK_12", GlobalKeyState.Down));
+        KeyboardFilterDecision tabDown = sut.ProcessEvent(
+            CreateWindowsEvent("VK_09", GlobalKeyState.Down)
+        );
+        KeyboardFilterDecision tabRepeat = sut.ProcessEvent(
+            CreateWindowsEvent("VK_09", GlobalKeyState.Down, isRepeat: true)
+        );
+        KeyboardFilterDecision tabUp = sut.ProcessEvent(
+            CreateWindowsEvent("VK_09", GlobalKeyState.Up)
+        );
+
+        Assert.Equal(KeyboardEventRouting.Forward, tabDown.Routing);
+        Assert.Equal(KeyboardEventRouting.Consume, tabRepeat.Routing);
+        Assert.Equal(KeyboardEventRouting.Consume, tabUp.Routing);
+        Assert.Empty(activator.ActivatedTargetIds);
+    }
+
+    [Fact]
+    public async Task ProcessEvent_ActivatesFromTheHook_WhenTheSystemRefusedTheHotkey()
+    {
+        var listener = new FakeNativeHotkeyListener();
+        var manager = new FakeWindowKeybindManager();
+        manager.SetBindings(
+            ("builtin:next-client", new KeyCombination { Key = KeybindPrimaryKey.F1 })
+        );
+        var activator = new FakeWindowKeybindActivator();
+        await using var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
+        await sut.StartAsync();
+
+        KeyboardFilterDecision f1Down = sut.ProcessEvent(
+            CreateWindowsEvent("VK_70", GlobalKeyState.Down)
+        );
+
+        Assert.Equal(KeyboardEventRouting.Consume, f1Down.Routing);
+        Assert.Equal(new[] { "builtin:next-client" }, activator.ActivatedTargetIds);
+    }
+
+    [Fact]
+    public async Task HotkeyPressed_ActivatesTheBoundTargetOnlyWhileRunning()
+    {
+        var listener = new FakeNativeHotkeyListener();
+        var manager = new FakeWindowKeybindManager();
+        var f1 = new KeyCombination { Key = KeybindPrimaryKey.F1 };
+        manager.SetBindings(("builtin:previous-client", f1));
+        var activator = new FakeWindowKeybindActivator();
+        await using var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
+
+        listener.RaiseHotkey(f1);
+        await sut.StartAsync();
+        listener.RaiseHotkey(f1);
+        listener.RaiseHotkey(new KeyCombination { Key = KeybindPrimaryKey.F2 });
+        await sut.StopAsync();
+        listener.RaiseHotkey(f1);
+
+        Assert.Equal(new[] { "builtin:previous-client" }, activator.ActivatedTargetIds);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_StopsListeningToHotkeys()
+    {
+        var listener = new FakeNativeHotkeyListener();
+        var manager = new FakeWindowKeybindManager();
+        var activator = new FakeWindowKeybindActivator();
+        var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
+
+        await sut.DisposeAsync();
+
+        Assert.False(listener.HasHotkeySubscribers);
+    }
+
+    private sealed class FakeNativeHotkeyListener : IGlobalKeyboardListener, INativeHotkeySource
+    {
+        public IKeyboardInputFilter? InputFilter { get; set; }
+
+#pragma warning disable CS0067
+        public event EventHandler<GlobalKeyEventArgs>? KeyEvent;
+#pragma warning restore CS0067
+
+        public event EventHandler<KeyCombination>? HotkeyPressed;
+
+        public bool IsRunning => true;
+
+        public List<KeyCombination[]> HotkeyRequests { get; } = [];
+
+        public HashSet<KeyCombination> RegisteredHotkeys { get; } = [];
+
+        public bool HasHotkeySubscribers => HotkeyPressed is not null;
+
+        public void SetHotkeys(IReadOnlyCollection<KeyCombination> combinations)
+        {
+            HotkeyRequests.Add([.. combinations]);
+        }
+
+        public bool IsHotkeyRegistered(KeyCombination combination)
+        {
+            return RegisteredHotkeys.Contains(combination);
+        }
+
+        public void RaiseHotkey(KeyCombination combination)
+        {
+            HotkeyPressed?.Invoke(this, combination);
+        }
+
+        public Task StartAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public void Dispose() { }
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     private sealed class FakeGlobalKeyboardListener : IGlobalKeyboardListener
     {
         public IKeyboardInputFilter? InputFilter { get; set; }
