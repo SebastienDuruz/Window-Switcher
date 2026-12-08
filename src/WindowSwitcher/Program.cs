@@ -3,6 +3,7 @@ using System.Threading;
 using Avalonia;
 using Serilog;
 using WindowSwitcher.Hosting;
+using WindowSwitcher.Lib.Data.Platform.Commands.Dependencies;
 using WindowSwitcher.Lib.Data.Platform.Graphics;
 
 namespace WindowSwitcher;
@@ -67,6 +68,13 @@ static class Program
         string? forcedRenderer = Environment.GetEnvironmentVariable("WS_DIAG_X11_RENDERER");
         if (Enum.TryParse(forcedRenderer, ignoreCase: true, out X11RenderingMode forcedMode))
             return [forcedMode, X11RenderingMode.Software];
+
+        // Under a Wayland session the app runs through Xwayland. With the Egl and Vulkan
+        // renderers, opening a small popup (a menu, for instance) can make KWin reject the
+        // GPU buffer Xwayland forwards and disconnect Xwayland, which closes every X11 client
+        // (KDE bug 529446). Glx is used there until that bug is fixed upstream.
+        if (LinuxSessionDetector.GetSessionKind() == LinuxSessionKind.Wayland)
+            return [X11RenderingMode.Glx, X11RenderingMode.Software];
 
         return LinuxEglPlatformConfigurator.IsX11Configured
             ?
