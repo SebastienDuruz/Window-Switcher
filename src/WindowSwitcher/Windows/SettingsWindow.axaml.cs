@@ -132,7 +132,7 @@ public partial class SettingsWindow : Window
             e.Handled = true;
     }
 
-    private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
+    private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
         _windowLifecycle.HandleClosing(this, e, hideWhenCanceled: true, hideWhenAllowed: true);
     }
