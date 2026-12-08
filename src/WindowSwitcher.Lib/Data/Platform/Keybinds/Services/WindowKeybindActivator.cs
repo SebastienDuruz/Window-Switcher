@@ -10,6 +10,10 @@ namespace WindowSwitcher.Lib.Data.Platform.Keybinds.Services;
 /// </summary>
 public sealed class WindowKeybindActivator : IWindowKeybindActivator
 {
+    // The window list refresh runs every 250 ms; an older snapshot means the refresh stopped and
+    // a fresh enumeration is safer.
+    private static readonly TimeSpan RecentWindowsMaxAge = TimeSpan.FromSeconds(1);
+
     private readonly object _syncRoot = new();
     private readonly WinAccessorBase _accessor;
     private readonly Func<
@@ -79,17 +83,16 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
         )
             return await TryFocusActiveClientAsync(cancellationToken).ConfigureAwait(false);
 
-        IReadOnlyCollection<WindowConfig> windows = await _accessor
-            .GetWindowsAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        WindowConfig? matchingWindow = windows.FirstOrDefault(window =>
-            string.Equals(
-                WindowTargetKeyFactory.Create(window),
-                normalizedTargetId,
-                StringComparison.Ordinal
+        WindowConfig? matchingWindow = await FindWindowAsync(
+                window =>
+                    string.Equals(
+                        WindowTargetKeyFactory.Create(window),
+                        normalizedTargetId,
+                        StringComparison.Ordinal
+                    ),
+                cancellationToken
             )
-        );
+            .ConfigureAwait(false);
         if (matchingWindow is null)
             return false;
 
@@ -128,18 +131,25 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
         if (step is not (1 or -1))
             throw new ArgumentOutOfRangeException(nameof(step));
 
-        IReadOnlyCollection<WindowConfig> windows = await _accessor
-            .GetWindowsAsync(cancellationToken)
+        IReadOnlyList<WindowConfig> candidates = await GetCycleCandidatesAsync(cancellationToken)
             .ConfigureAwait(false);
-        IReadOnlyList<WindowConfig> candidates = _cycleCandidatesResolver(windows);
         if (candidates.Count == 0)
             return false;
+
+        string? activeWindowId = await _accessor
+            .TryGetActiveWindowIdAsync(cancellationToken)
+            .ConfigureAwait(false);
 
         WindowConfig target;
         lock (_syncRoot)
         {
             IReadOnlyList<WindowConfig> orderedCandidates = StabilizeCycleOrder(candidates);
-            int currentIndex = FindIndexByWindowId(orderedCandidates, _lastActivatedClientId);
+
+            // The client that really has the keyboard wins over the last one activated here: the
+            // user may have switched clients with the mouse or Alt+Tab since.
+            int currentIndex = FindIndexByWindowId(orderedCandidates, activeWindowId);
+            if (currentIndex < 0)
+                currentIndex = FindIndexByWindowId(orderedCandidates, _lastActivatedClientId);
 
             int nextIndex;
             if (currentIndex < 0)
@@ -178,12 +188,11 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
         if (string.IsNullOrWhiteSpace(activeWindowId))
             return false;
 
-        IReadOnlyCollection<WindowConfig> windows = await _accessor
-            .GetWindowsAsync(cancellationToken)
+        WindowConfig? matchingWindow = await FindWindowAsync(
+                window => string.Equals(window.WindowId, activeWindowId, StringComparison.Ordinal),
+                cancellationToken
+            )
             .ConfigureAwait(false);
-        WindowConfig? matchingWindow = windows.FirstOrDefault(window =>
-            string.Equals(window.WindowId, activeWindowId, StringComparison.Ordinal)
-        );
         if (matchingWindow is null)
             return false;
 
@@ -235,7 +244,56 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
         return ordered;
     }
 
-    private static int FindIndexByWindowId(IReadOnlyList<WindowConfig> windows, string windowId)
+    /// <summary>
+    /// Looks for a window in the recent snapshot first, then in a fresh enumeration: a window
+    /// opened or renamed since the last refresh is not in the snapshot yet.
+    /// </summary>
+    private async Task<WindowConfig?> FindWindowAsync(
+        Func<WindowConfig, bool> predicate,
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            _accessor.TryGetRecentWindows(
+                RecentWindowsMaxAge,
+                out IReadOnlyCollection<WindowConfig> recentWindows
+            )
+        )
+        {
+            WindowConfig? recentMatch = recentWindows.FirstOrDefault(predicate);
+            if (recentMatch is not null)
+                return recentMatch;
+        }
+
+        IReadOnlyCollection<WindowConfig> windows = await _accessor
+            .GetWindowsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return windows.FirstOrDefault(predicate);
+    }
+
+    private async Task<IReadOnlyList<WindowConfig>> GetCycleCandidatesAsync(
+        CancellationToken cancellationToken
+    )
+    {
+        if (
+            _accessor.TryGetRecentWindows(
+                RecentWindowsMaxAge,
+                out IReadOnlyCollection<WindowConfig> recentWindows
+            )
+        )
+        {
+            IReadOnlyList<WindowConfig> recentCandidates = _cycleCandidatesResolver(recentWindows);
+            if (recentCandidates.Count > 0)
+                return recentCandidates;
+        }
+
+        IReadOnlyCollection<WindowConfig> windows = await _accessor
+            .GetWindowsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        return _cycleCandidatesResolver(windows);
+    }
+
+    private static int FindIndexByWindowId(IReadOnlyList<WindowConfig> windows, string? windowId)
     {
         if (string.IsNullOrWhiteSpace(windowId))
             return -1;

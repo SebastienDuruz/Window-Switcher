@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using Serilog;
@@ -11,6 +12,8 @@ namespace WindowSwitcher.Lib.Data.Platform.WindowAccess.Accessors;
 internal sealed class WindowsWinAccessor : WinAccessorBase
 {
     private const uint GwOwner = 4;
+    private const uint GaRootOwner = 3;
+    private const uint InputMouse = 0;
     private const int SwRestore = 9;
     private const int SwShow = 5;
     private static readonly ILogger Logger = Log.ForContext<WindowsWinAccessor>();
@@ -126,6 +129,24 @@ internal sealed class WindowsWinAccessor : WinAccessorBase
         return titleBuffer.ToString().Trim();
     }
 
+    public override Task<string?> TryGetActiveWindowIdAsync(
+        CancellationToken cancellationToken = default
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IntPtr foregroundWindowHandle = User32Functions.GetForegroundWindow();
+        if (foregroundWindowHandle == IntPtr.Zero)
+            return Task.FromResult<string?>(null);
+
+        // A dialog opened by a client belongs to that client: report the unowned top-level
+        // window, which is the one the enumeration lists.
+        IntPtr rootOwnerHandle = User32Functions.GetAncestor(foregroundWindowHandle, GaRootOwner);
+        IntPtr activeWindowHandle =
+            rootOwnerHandle == IntPtr.Zero ? foregroundWindowHandle : rootOwnerHandle;
+        return Task.FromResult<string?>(activeWindowHandle.ToString());
+    }
+
     public override Task<bool> TryActivateWindowAsync(
         string windowId,
         CancellationToken cancellationToken = default
@@ -141,17 +162,29 @@ internal sealed class WindowsWinAccessor : WinAccessorBase
                 )
                     return false;
 
-                BringWindowToFront(windowHandle);
-                return true;
+                if (BringWindowToFront(windowHandle))
+                    return true;
+
+                Logger.Warning(
+                    "Windows refused to bring window {WindowHandle} to the foreground",
+                    windowHandle
+                );
+                return false;
             },
             cancellationToken
         );
     }
 
-    private static void BringWindowToFront(IntPtr windowHandle)
+    /// <summary>
+    /// Brings a window to the foreground and returns whether it really holds the foreground
+    /// afterwards. <c>SetForegroundWindow</c> can be refused by the foreground lock while
+    /// <c>BringWindowToTop</c> still raises the window, which would leave a visible window that
+    /// does not receive the keyboard.
+    /// </summary>
+    private static bool BringWindowToFront(IntPtr windowHandle)
     {
         if (windowHandle == IntPtr.Zero)
-            return;
+            return false;
 
         bool isMinimized = User32Functions.IsIconic(windowHandle);
         if (isMinimized)
@@ -194,8 +227,19 @@ internal sealed class WindowsWinAccessor : WinAccessorBase
 
             _ = User32Functions.BringWindowToTop(windowHandle);
             _ = User32Functions.SetForegroundWindow(windowHandle);
+            if (!IsForegroundWindow(windowHandle))
+            {
+                // Windows only lets the process that received the last input event move the
+                // foreground. Injecting an empty mouse input makes this process that one, then
+                // the request is sent again.
+                SendEmptyMouseInput();
+                _ = User32Functions.SetForegroundWindow(windowHandle);
+            }
+
             if (!isMinimized)
                 _ = User32Functions.ShowWindow(windowHandle, SwShow);
+
+            return IsForegroundWindow(windowHandle);
         }
         finally
         {
@@ -205,6 +249,33 @@ internal sealed class WindowsWinAccessor : WinAccessorBase
             if (attachedToForeground)
                 _ = User32Functions.AttachThreadInput(currentThreadId, foregroundThreadId, false);
         }
+    }
+
+    /// <summary>
+    /// Returns whether the foreground is the window itself or one of its owned windows (a dialog
+    /// opened by the client keeps the keyboard inside that client).
+    /// </summary>
+    private static bool IsForegroundWindow(IntPtr windowHandle)
+    {
+        IntPtr foregroundWindowHandle = User32Functions.GetForegroundWindow();
+        if (foregroundWindowHandle == IntPtr.Zero)
+            return false;
+
+        return foregroundWindowHandle == windowHandle
+            || User32Functions.GetAncestor(foregroundWindowHandle, GaRootOwner) == windowHandle;
+    }
+
+    private static void SendEmptyMouseInput()
+    {
+        // No movement, no button: the input changes nothing on screen, it only refreshes the
+        // "last input event" owner. A failure (UIPI against an elevated foreground) leaves the
+        // foreground lock in place and the caller reports the activation as refused.
+        User32Functions.MouseInputRecord[] inputs = [new() { Type = InputMouse }];
+        _ = User32Functions.SendInput(
+            (uint)inputs.Length,
+            inputs,
+            Marshal.SizeOf<User32Functions.MouseInputRecord>()
+        );
     }
 
     public override Task<bool> TryRenameWindowAsync(

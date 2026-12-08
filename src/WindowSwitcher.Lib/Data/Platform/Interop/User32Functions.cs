@@ -38,6 +38,38 @@ public static class User32Functions
     internal static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
+    internal static extern IntPtr GetAncestor(IntPtr hWnd, uint gaFlags);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MouseInput
+    {
+        public int Dx;
+        public int Dy;
+        public uint MouseData;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+
+    /// <summary>
+    /// <c>INPUT</c> restricted to its mouse member, the largest of the union, so the size passed
+    /// to <see cref="SendInput"/> matches the native structure on 32-bit and 64-bit processes.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MouseInputRecord
+    {
+        public uint Type;
+        public MouseInput Mouse;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    internal static extern uint SendInput(
+        uint inputCount,
+        [In] MouseInputRecord[] inputs,
+        int inputSize
+    );
+
+    [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 

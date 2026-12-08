@@ -218,6 +218,77 @@ public sealed class WindowKeybindActivatorTests
         Assert.Equal(new[] { "w-1", "w-2", "w-3", "w-1" }, accessor.RaisedWindowIds);
     }
 
+    [Fact]
+    public async Task TryActivateTarget_NextClient_UsesTheActiveWindowAsAnchor()
+    {
+        WindowConfig editor = CreateWindow("w-1", "Editor", "code");
+        WindowConfig terminal = CreateWindow("w-2", "Terminal", "wezterm");
+        WindowConfig browser = CreateWindow("w-3", "Browser", "firefox");
+        var accessor = new FakeWinAccessor(editor, terminal, browser);
+        var sut = new WindowKeybindActivator(accessor, SelectAll);
+
+        _ = await sut.TryActivateTargetAsync(WindowTargetKeyFactory.Create(editor));
+        // The user then clicked the terminal: it has the keyboard, not the editor.
+        accessor.ActiveWindowId = "w-2";
+        _ = await sut.TryActivateTargetAsync(KeybindBuiltInTargets.NextClientTargetId);
+
+        Assert.Equal(new[] { "w-1", "w-3" }, accessor.RaisedWindowIds);
+    }
+
+    [Fact]
+    public async Task TryActivateTarget_NextClient_FallsBackToLastActivatedWindow_WhenTheActiveWindowIsNotAClient()
+    {
+        WindowConfig editor = CreateWindow("w-1", "Editor", "code");
+        WindowConfig terminal = CreateWindow("w-2", "Terminal", "wezterm");
+        WindowConfig browser = CreateWindow("w-3", "Browser", "firefox");
+        var accessor = new FakeWinAccessor(editor, terminal, browser);
+        var sut = new WindowKeybindActivator(
+            accessor,
+            windows => windows.Where(window => window.WindowId is "w-1" or "w-2").ToArray()
+        );
+
+        _ = await sut.TryActivateTargetAsync(WindowTargetKeyFactory.Create(editor));
+        accessor.ActiveWindowId = "w-3";
+        _ = await sut.TryActivateTargetAsync(KeybindBuiltInTargets.NextClientTargetId);
+
+        Assert.Equal(new[] { "w-1", "w-2" }, accessor.RaisedWindowIds);
+    }
+
+    [Fact]
+    public async Task TryActivateTarget_UsesTheRecentSnapshotWithoutEnumeratingAgain()
+    {
+        WindowConfig editor = CreateWindow("w-1", "Editor", "code");
+        WindowConfig terminal = CreateWindow("w-2", "Terminal", "wezterm");
+        var accessor = new FakeWinAccessor(editor, terminal);
+        var sut = new WindowKeybindActivator(accessor, SelectAll);
+        _ = await accessor.RefreshWindowsAsync();
+
+        Assert.True(await sut.TryActivateTargetAsync(KeybindBuiltInTargets.NextClientTargetId));
+        Assert.True(await sut.TryActivateTargetAsync(WindowTargetKeyFactory.Create(terminal)));
+        Assert.True(
+            await sut.TryActivateTargetAsync(KeybindBuiltInTargets.FocusActiveClientTargetId)
+        );
+
+        Assert.Equal(1, accessor.EnumerationCount);
+        Assert.Equal(new[] { "w-1", "w-2", "w-2" }, accessor.RaisedWindowIds);
+    }
+
+    [Fact]
+    public async Task TryActivateTarget_EnumeratesAgain_WhenTheTargetIsMissingFromTheRecentSnapshot()
+    {
+        WindowConfig editor = CreateWindow("w-1", "Editor", "code");
+        WindowConfig terminal = CreateWindow("w-2", "Terminal", "wezterm");
+        var accessor = new FakeWinAccessor(editor);
+        var sut = new WindowKeybindActivator(accessor, SelectAll);
+        _ = await accessor.RefreshWindowsAsync();
+        accessor.AddWindow(terminal);
+
+        Assert.True(await sut.TryActivateTargetAsync(WindowTargetKeyFactory.Create(terminal)));
+
+        Assert.Equal(2, accessor.EnumerationCount);
+        Assert.Equal(new[] { "w-2" }, accessor.RaisedWindowIds);
+    }
+
     private static WindowConfig CreateWindow(string id, string title, string process)
     {
         return new WindowConfig
@@ -234,10 +305,22 @@ public sealed class WindowKeybindActivatorTests
 
         public List<string> RaisedWindowIds { get; } = [];
         public bool CanActivate { get; init; } = true;
+        public string? ActiveWindowId { get; set; }
+        public int EnumerationCount { get; private set; }
+
+        public void AddWindow(WindowConfig window) => _windows.Add(window);
 
         public override Task<IReadOnlyCollection<WindowConfig>?> TryGetWindowsAsync(
             CancellationToken cancellationToken = default
-        ) => Task.FromResult<IReadOnlyCollection<WindowConfig>?>(_windows);
+        )
+        {
+            EnumerationCount++;
+            return Task.FromResult<IReadOnlyCollection<WindowConfig>?>(_windows);
+        }
+
+        public override Task<string?> TryGetActiveWindowIdAsync(
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(ActiveWindowId);
 
         public override Task<bool> TryActivateWindowAsync(
             string windowId,

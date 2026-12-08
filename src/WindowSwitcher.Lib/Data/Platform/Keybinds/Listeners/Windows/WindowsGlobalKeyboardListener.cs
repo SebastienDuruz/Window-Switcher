@@ -1,23 +1,39 @@
+using System.Collections.Frozen;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 using Serilog;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Abstractions;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Models;
+using WindowSwitcher.Lib.Data.Platform.Keybinds.Utilities;
 
 namespace WindowSwitcher.Lib.Data.Platform.Keybinds.Listeners.Windows;
 
 /// <summary>
 /// Windows implementation based on a low-level global keyboard hook (<c>WH_KEYBOARD_LL</c>).
+/// Keybinds are also registered with <c>RegisterHotKey</c> on the hook thread: Windows grants the
+/// foreground right to the process that receives <c>WM_HOTKEY</c>, not to a hook that swallows
+/// the key.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsGlobalKeyboardListener : IGlobalKeyboardListener
+public sealed class WindowsGlobalKeyboardListener : IGlobalKeyboardListener, INativeHotkeySource
 {
     private const int WhKeyboardLl = 13;
     private const int HcAction = 0;
     private const uint WmQuit = 0x0012;
+    private const uint WmHotkey = 0x0312;
+
+    // WM_APP + 1: asks the hook thread to register the requested hotkeys again.
+    private const uint WmApplyHotkeys = 0x8001;
+
     private readonly SemaphoreSlim _lifecycleGate = new(1, 1);
     private readonly WindowsKeyboardHookProcessor _processor;
+
+    // Only read and written on the hook thread: hotkeys registered without a window belong to it.
+    private readonly Dictionary<int, KeyCombination> _hotkeysById = [];
+    private IReadOnlyCollection<KeyCombination> _requestedHotkeys = [];
+    private FrozenSet<KeyCombination> _registeredHotkeys = FrozenSet<KeyCombination>.Empty;
+    private EventHandler<KeyCombination>? _hotkeyPressed;
     private Thread? _hookThread;
     private uint _hookThreadId;
     private IntPtr _hookHandle;
@@ -46,8 +62,42 @@ public sealed class WindowsGlobalKeyboardListener : IGlobalKeyboardListener
     /// <inheritdoc />
     public event EventHandler<GlobalKeyEventArgs>? KeyEvent;
 
+    event EventHandler<KeyCombination>? INativeHotkeySource.HotkeyPressed
+    {
+        add => _hotkeyPressed += value;
+        remove => _hotkeyPressed -= value;
+    }
+
     /// <inheritdoc />
     public bool IsRunning { get; private set; }
+
+    void INativeHotkeySource.SetHotkeys(IReadOnlyCollection<KeyCombination> combinations)
+    {
+        ArgumentNullException.ThrowIfNull(combinations);
+
+        KeyCombination[] requested = [.. combinations.Select(KeyCombinationParser.Normalize)];
+        Volatile.Write(ref _requestedHotkeys, requested);
+
+        uint threadId = _hookThreadId;
+        if (threadId == 0)
+            return;
+
+        if (!PostThreadMessage(threadId, WmApplyHotkeys, IntPtr.Zero, IntPtr.Zero))
+        {
+            // The hook thread has no message queue yet (it registers the requested hotkeys once
+            // it is created) or is stopping (its hotkeys are released anyway).
+            _logger.Debug(
+                "Posting the hotkey update to the Windows keyboard hook thread failed (Win32={Win32Error})",
+                Marshal.GetLastWin32Error()
+            );
+        }
+    }
+
+    bool INativeHotkeySource.IsHotkeyRegistered(KeyCombination combination)
+    {
+        ArgumentNullException.ThrowIfNull(combination);
+        return Volatile.Read(ref _registeredHotkeys).Contains(combination);
+    }
 
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken = default)
@@ -130,6 +180,7 @@ public sealed class WindowsGlobalKeyboardListener : IGlobalKeyboardListener
         }
 
         KeyEvent = null;
+        _hotkeyPressed = null;
         InputFilter = null;
         _lifecycleGate.Dispose();
         GC.SuppressFinalize(this);
@@ -191,6 +242,10 @@ public sealed class WindowsGlobalKeyboardListener : IGlobalKeyboardListener
 
         try
         {
+            // After PeekMessage: the queue now exists, so a later SetHotkeys call can post its
+            // update, and the hotkeys requested before the start are registered here.
+            ApplyHotkeys();
+
             while (true)
             {
                 int messageResult = GetMessage(out NativeMessage message, IntPtr.Zero, 0, 0);
@@ -205,6 +260,9 @@ public sealed class WindowsGlobalKeyboardListener : IGlobalKeyboardListener
                     );
                     break;
                 }
+
+                if (message.WindowHandle == IntPtr.Zero && TryHandleThreadMessage(message))
+                    continue;
 
                 _ = TranslateMessage(ref message);
                 _ = DispatchMessage(ref message);
@@ -256,8 +314,124 @@ public sealed class WindowsGlobalKeyboardListener : IGlobalKeyboardListener
         return length > 0 ? keyNameBuilder.ToString() : null;
     }
 
+    private bool TryHandleThreadMessage(NativeMessage message)
+    {
+        switch (message.Message)
+        {
+            case WmHotkey:
+                RaiseHotkeyPressed(unchecked((int)message.WParam.ToUInt64()));
+                return true;
+            case WmApplyHotkeys:
+                ApplyHotkeys();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Registers the requested hotkeys again. Runs on the hook thread, which receives their
+    /// <c>WM_HOTKEY</c> messages.
+    /// </summary>
+    private void ApplyHotkeys()
+    {
+        try
+        {
+            UnregisterAllHotkeys();
+
+            var registered = new HashSet<KeyCombination>();
+            int refusedCount = 0;
+            foreach (KeyCombination combination in Volatile.Read(ref _requestedHotkeys))
+            {
+                if (registered.Contains(combination))
+                    continue;
+                if (
+                    !WindowsHotkeyMapper.TryMap(
+                        combination,
+                        out uint modifiers,
+                        out uint virtualKeyCode
+                    )
+                )
+                    continue;
+
+                int hotkeyId = _hotkeysById.Count + 1;
+                if (
+                    !RegisterHotKey(
+                        IntPtr.Zero,
+                        hotkeyId,
+                        modifiers | WindowsHotkeyMapper.ModNoRepeat,
+                        virtualKeyCode
+                    )
+                )
+                {
+                    refusedCount++;
+                    continue;
+                }
+
+                _hotkeysById[hotkeyId] = combination;
+                registered.Add(combination);
+            }
+
+            Volatile.Write(ref _registeredHotkeys, registered.ToFrozenSet());
+
+            // The combinations are not logged: they are user configuration typed on the keyboard.
+            if (refusedCount > 0)
+            {
+                _logger.Information(
+                    "{RefusedCount} keybinds are reserved by Windows or another application and stay handled by the keyboard hook",
+                    refusedCount
+                );
+            }
+        }
+        catch (Exception exception)
+        {
+            // The keyboard hook still handles every keybind; only the foreground right is lost.
+            _logger.Error(exception, "Registering Windows hotkeys failed");
+        }
+    }
+
+    private void UnregisterAllHotkeys()
+    {
+        Volatile.Write(ref _registeredHotkeys, FrozenSet<KeyCombination>.Empty);
+        foreach (int hotkeyId in _hotkeysById.Keys)
+        {
+            if (!UnregisterHotKey(IntPtr.Zero, hotkeyId))
+            {
+                _logger.Debug(
+                    "Unregistering Windows hotkey {HotkeyId} failed (Win32={Win32Error})",
+                    hotkeyId,
+                    Marshal.GetLastWin32Error()
+                );
+            }
+        }
+
+        _hotkeysById.Clear();
+    }
+
+    private void RaiseHotkeyPressed(int hotkeyId)
+    {
+        // A message posted before the last update can name a hotkey that no longer exists.
+        if (!_hotkeysById.TryGetValue(hotkeyId, out KeyCombination? combination))
+            return;
+
+        Delegate[] subscribers = _hotkeyPressed?.GetInvocationList() ?? [];
+        foreach (Delegate subscriber in subscribers)
+        {
+            try
+            {
+                ((EventHandler<KeyCombination>)subscriber).Invoke(this, combination.Clone());
+            }
+            catch (Exception exception)
+            {
+                _logger.Error(exception, "Windows hotkey subscriber failed");
+            }
+        }
+    }
+
     private void CleanupHook()
     {
+        UnregisterAllHotkeys();
+
         if (_hookHandle != IntPtr.Zero)
         {
             if (!UnhookWindowsHookEx(_hookHandle))
@@ -340,6 +514,19 @@ public sealed class WindowsGlobalKeyboardListener : IGlobalKeyboardListener
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnhookWindowsHookEx(IntPtr hookHandle);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RegisterHotKey(
+        IntPtr windowHandle,
+        int id,
+        uint modifiers,
+        uint virtualKeyCode
+    );
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool UnregisterHotKey(IntPtr windowHandle, int id);
 
     [DllImport("user32.dll")]
     private static extern IntPtr CallNextHookEx(

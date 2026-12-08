@@ -25,6 +25,14 @@ internal sealed class KeybindCatalog
 
     public IReadOnlyList<WindowKeybindTargetConfig> Targets => _targets;
 
+    /// <summary>
+    /// Returns a copy of every combination bound to a target.
+    /// </summary>
+    public IReadOnlyCollection<KeyCombination> GetCombinations()
+    {
+        return [.. _targetsByCombination.Keys.Select(combination => combination.Clone())];
+    }
+
     public bool TryGetTarget(string targetId, out WindowKeybindTargetConfig? target)
     {
         ArgumentNullException.ThrowIfNull(targetId);

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using WindowSwitcher.Lib.Data.Platform.Interop;
 using WindowSwitcher.Lib.Data.Platform.WindowAccess.Accessors;
 using WindowSwitcher.Lib.Models;
 using Xunit;
@@ -58,15 +59,21 @@ public sealed class WindowsWinAccessorTests
     }
 
     [Fact]
-    public async Task Activate_AcceptsAnEnumeratedWindow()
+    public async Task Activate_ReportsWhetherTheWindowReachedTheForeground()
     {
         RequireWindows();
         using var helper = HelperWindowProcess.Start();
         var sut = new WindowsWinAccessor();
         WindowConfig window = await WaitForWindowAsync(sut, helper.Title);
+        var windowHandle = new IntPtr(long.Parse(window.WindowId));
 
-        // Windows may refuse to move the foreground; the call itself must succeed and not hang.
-        Assert.True(await sut.TryActivateWindowAsync(window.WindowId));
+        bool activated = await sut.TryActivateWindowAsync(window.WindowId);
+
+        // Windows may still refuse the foreground on a locked-down session; whatever happens, the
+        // result must match the real foreground so callers never track a window without focus.
+        Assert.Equal(activated, User32Functions.GetForegroundWindow() == windowHandle);
+        if (activated)
+            Assert.Equal(window.WindowId, await sut.TryGetActiveWindowIdAsync());
     }
 
     [Fact]
