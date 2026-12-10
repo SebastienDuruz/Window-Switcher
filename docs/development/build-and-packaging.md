@@ -1,0 +1,56 @@
+# Build and packaging
+
+User-facing build instructions are in the README sections "Build from source" and "Packaging". This page explains what the project files do.
+
+## Shared properties: `Directory.Build.props`
+
+| Property | Default | Effect |
+| --- | --- | --- |
+| `WindowSwitcherVersion` | current version | Single source of `Version`, `PackageVersion`, `InformationalVersion`. Only the maintainer changes it. |
+| `EnableSentryTelemetry` | `true` | Defines `SENTRY_TELEMETRY` (see [Logging and telemetry](../architecture/logging-and-telemetry.md#compile-time-switch)). |
+| `TelemetryDistributionChannel` | `source` | Assembly metadata; `windows_store` selects the Store update service. |
+| `TelemetryPackageKind` | `unpackaged` | Assembly metadata, telemetry tag. |
+
+## `src/WindowSwitcher/WindowSwitcher.csproj`
+
+`WinExe`, `net10.0`, nullable, unsafe blocks, `app.manifest`, compiled bindings by default, **no implicit usings**. Packages: Avalonia 12 (Desktop, X11, Fluent, ColorPicker, Inter), CommunityToolkit.Mvvm, Microsoft.Extensions.DependencyInjection, Serilog (+ Async and File sinks), Sentry (only with telemetry), NSIS (Windows hosts). Target `ExcludePipeWireNativeFromNonLinuxPublish` removes `libwindowswitcher-pipewire.so` from non-Linux publish output.
+
+## `src/WindowSwitcher.Lib/WindowSwitcher.Lib.csproj`
+
+`net10.0`, implicit usings, nullable, unsafe blocks. Packages: Avalonia, Newtonsoft.Json, Serilog, Tmds.DBus.
+
+On a Linux host with an empty or `linux-*` runtime identifier (`PipeWireNativeEnabled`), the incremental target `BuildPipeWireNative` compiles `Data/Platform/WindowAccess/PreviewFrames/Pipewire/Native/window_switcher_pipewire.c`:
+
+```text
+cc -std=c17 -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Werror -shared \
+   $(pkg-config --cflags libpipewire-0.3) window_switcher_pipewire.c \
+   -o obj/<Configuration>/net10.0/linux-x64/native/libwindowswitcher-pipewire.so \
+   $(pkg-config --libs libpipewire-0.3) -pthread
+```
+
+The library is copied to the output and publish folders. `ValidateLinuxRuntimeIdentifier` rejects any Linux RID other than `linux-x64`. Building on Linux therefore needs a C17 compiler, `pkg-config`, and the PipeWire development headers; warnings fail the build.
+
+## Packaging project: `build/`
+
+`build/_build.csproj` is a plain console app started by `build/build.sh` / `build/build.cmd` (`dotnet run --project build/_build.csproj -- --root <repo>`).
+
+| File | Role |
+| --- | --- |
+| `Build.cs` | Target graph and execution (each target runs once, dependencies first, host-incompatible targets skipped). |
+| `BuildTarget.cs` | `BuildTarget(Name, Description, Host, DependsOn, Execute)`. |
+| `BuildOptions.cs` | Command-line options (`--target`, `--configuration`, `--version`, `--self-contained`, `--enable-sentry-telemetry`, `--distribution-channel`, `--package-kind`, runtimes, output folders, tool paths). |
+| `BuildFailedException.cs` | Fails the build with a message. |
+| `assets/installer/WindowSwitcher.nsi` | NSIS installer script. |
+| `assets/packaging/linux/` | `AppRun`, `.desktop` file, AppStream metainfo. |
+
+Target chain: `ValidateParameters` → `Restore` → `Compile` → `PublishWindows` → `Installer`; `PublishLinux` (Linux host, checks the ELF binary and the `.so`) → `AppImage` (appimagetool, zsync update information `gh-releases-zsync|SebastienDuruz|Window-Switcher|latest|WindowSwitcher-*-x86_64.AppImage.zsync`). `Artifacts` (default) builds everything the host supports. `PublishWindows` asserts the PipeWire `.so` is absent. Outputs go to `build/artifacts/{publish,installer,appimage,tools}`.
+
+## Formatting and tools
+
+`dotnet-tools.json` pins CSharpier (`make format`, `make format-check`) and ReportGenerator (coverage). `.csharpierrc.json` and `.csharpierignore` configure the formatter.
+
+## Changing the build
+
+- New package: add it to the right project; keep Lib free of UI-only packages beyond Avalonia types it already uses.
+- New native code: follow the `BuildPipeWireNative` pattern (Inputs/Outputs for incremental builds, Linux-only condition, exclusion from Windows publish).
+- New packaging option: `BuildOptions.cs`, `Build.cs`, the README "Packaging" section, and the `Makefile` when a shortcut is useful.

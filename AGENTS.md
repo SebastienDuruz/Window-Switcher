@@ -6,6 +6,37 @@ For the contribution process (branches, commit messages, pull requests), see [`C
 
 ---
 
+## Start Here: Developer Documentation
+
+The [`docs/`](docs/README.md) folder documents the architecture, the features, and their real implementation. It is the starting point for any agent or developer looking for information about the project. Before changing code, read [`docs/README.md`](docs/README.md) and the page of the area you are changing.
+
+| Page | Read it when you work on |
+| --- | --- |
+| [`docs/README.md`](docs/README.md) | Index, "where to change what" table, glossary, documentation maintenance rules |
+| [`docs/architecture/overview.md`](docs/architecture/overview.md) | Projects, layers, folder map, main runtime objects, threading |
+| [`docs/architecture/startup-and-composition.md`](docs/architecture/startup-and-composition.md) | `Program`, `App`, DI registrations, `MainWindow` composition, shutdown |
+| [`docs/architecture/configuration.md`](docs/architecture/configuration.md) | `config.json`, `ConfigFile`, `ConfigFileAccessor` |
+| [`docs/architecture/logging-and-telemetry.md`](docs/architecture/logging-and-telemetry.md) | Serilog, Sentry, telemetry |
+| [`docs/architecture/platform-matrix.md`](docs/architecture/platform-matrix.md) | OS/session/desktop detection, implementation per platform |
+| [`docs/features/window-discovery-and-filters.md`](docs/features/window-discovery-and-filters.md) | Window accessors, filters, main list, activation, rename |
+| [`docs/features/preview-capture.md`](docs/features/preview-capture.md) | DWM, X11 and PipeWire capture backends |
+| [`docs/features/floating-previews.md`](docs/features/floating-previews.md) | Floating preview windows, placement, size, interaction |
+| [`docs/features/global-keybinds.md`](docs/features/global-keybinds.md) | Global keyboard listeners, keybind runtime, activation, keybind settings |
+| [`docs/features/settings-and-ui.md`](docs/features/settings-and-ui.md) | Settings window, settings reference, main window, theming, mock-up |
+| [`docs/features/diagnostics-and-updates.md`](docs/features/diagnostics-and-updates.md) | About page, dependency reporting, update services |
+| [`docs/development/testing.md`](docs/development/testing.md) | Test stack, helpers, conventions, coverage |
+| [`docs/development/build-and-packaging.md`](docs/development/build-and-packaging.md) | Project files, native PipeWire build, packaging |
+| [`docs/mock-up/index.html`](docs/mock-up/index.html) | Every UI change (update it first) |
+
+Documentation rules:
+
+- The documentation in `docs/` MUST be updated in the same change as any code modification that alters behavior, structure, a public contract, a configuration property, a platform decision, or a test convention. The mapping from code area to page is in [`docs/README.md`](docs/README.md#keeping-this-documentation-current).
+- A new subsystem MUST get its own page in `docs/features/`, linked from `docs/README.md` and from the table above.
+- Documentation MUST be written in English and MUST describe the code as it is.
+- A pull request whose documentation is out of date with its code MUST NOT be approved.
+
+---
+
 ## Stack and Structure
 
 - Solution: `Window-Switcher.slnx`
@@ -169,6 +200,7 @@ All changes MUST compile and all tests MUST pass before submission.
 
 - Changes MUST be small, focused, and reviewable.
 - All changes SHOULD include tests when applicable.
+- Changes MUST update the affected pages in `docs/` (see [Start Here](#start-here-developer-documentation)).
 - Code MUST comply with this document before submission.
 - Any deviation MUST be explicitly justified in the PR.
 

@@ -442,9 +442,9 @@ Window-Switcher/
 ├── src/WindowSwitcher.Lib/      Platform and application services
 ├── src/WindowSwitcher.Tests/    Unit and integration tests
 ├── build/                       C# packaging build project
+├── docs/                        Developer documentation (architecture, features), start at docs/README.md
 ├── docs/mock-up/                HTML/CSS mock-up of every screen
 ├── docs/readme/                 README images generated from the mock-up
-├── docs/reviews/                Code reviews
 ├── scripts/                     Documentation tooling
 ├── Directory.Build.props        Shared version and build properties
 ├── Makefile                     Common development commands
