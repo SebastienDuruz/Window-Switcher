@@ -48,16 +48,16 @@ internal sealed class PipeWireFrameProvider
     /// <inheritdoc />
     public event EventHandler<PreviewSelectionPromptEventArgs>? SelectionPromptChanged;
 
-    /// <summary>
-    /// Initializes a Wayland PipeWire preview provider.
-    /// </summary>
-    /// <param name="accessorBase">Window accessor used to derive stable restore-token keys.</param>
     // A restore token does not guarantee a silent restore: when it is stale (the window was
     // closed and opened again), the portal shows its picker anyway. A portal that has not
     // answered after this delay is treated as showing the picker.
     private static readonly TimeSpan DefaultRestoredPickerDelay = TimeSpan.FromMilliseconds(500);
     private readonly TimeSpan _restoredPickerDelay;
 
+    /// <summary>
+    /// Initializes a Wayland PipeWire preview provider.
+    /// </summary>
+    /// <param name="accessorBase">Window accessor used to derive stable restore-token keys.</param>
     public PipeWireFrameProvider(WinAccessorBase accessorBase)
         : this(
             accessorBase,

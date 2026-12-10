@@ -21,11 +21,6 @@ The `window-control` line shows `KWin script` when the composite accessor is act
 - `MainWindow` marshals `DependencyMissing` to the UI thread and calls `MissingDependencyNotificationService`, which shows one dialog (text from `DependencyNotificationDialogContent`); names reported before the window existed are shown at startup.
 - Keyboard access problems are reported separately through `IGlobalKeyboardStartupStatusService` (banner on the Keybinds page).
 
-## Command runner and system info
-
-- `ICommandRunner.RunAsync(CommandRequest, ct)` (`CommandRequest.ForExecutable` / `ForShell`, default timeout 5 s) → `CommandResult(ExitCode, StandardOutput, StandardError, TimedOut)` (`IsSuccess` = not timed out and exit code 0). `ProcessCommandRunnerBase` kills the process tree on timeout or cancellation. Shells: `/bin/bash -lc` (Linux), `cmd.exe /c` (Windows).
-- `SystemInfoService` (`whoami`, `dotnet --version`) is registered but not used by the application.
-
 ## Updates
 
 | Type | File | Behavior |
@@ -43,4 +38,4 @@ Selection: DI picks the Store service when the assembly metadata `TelemetryDistr
 
 ## Tests
 
-`Services/GitHubAppUpdateServiceTests`, `Services/StoreManagedAppUpdateServiceTests`, `Services/SystemInfoServiceTests`, `Services/SystemInfoServiceBehaviorTests`, `Services/PlatformCommandRunnerIntegrationTests`, `Platform/ProcessExecutionTests`, `Models/CommandContractsTests`, `Platform/LinuxDependencyRegistryTests`, `Platform/LinuxSessionDetectorTests`, `Windows/AppInfoViewModelTests`, `Windows/DependencyNotificationDialogContentTests`.
+`Services/GitHubAppUpdateServiceTests`, `Services/StoreManagedAppUpdateServiceTests`, `Platform/LinuxDependencyRegistryTests`, `Platform/LinuxSessionDetectorTests`, `Windows/AppInfoViewModelTests`, `Windows/DependencyNotificationDialogContentTests`.

@@ -4,14 +4,12 @@ using System.Net.Http;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using WindowSwitcher.Diagnostics;
-using WindowSwitcher.Lib.Data.Platform.Commands;
 using WindowSwitcher.Lib.Data.Platform.Diagnostics;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Abstractions;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Factories;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Factories.Abstractions;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Services;
 using WindowSwitcher.Lib.Data.Platform.Policies;
-using WindowSwitcher.Lib.Data.Platform.SystemInfo;
 using WindowSwitcher.Lib.Data.Platform.SystemInfo.Abstractions;
 using WindowSwitcher.Lib.Data.Platform.WindowAccess.Accessors.Abstractions;
 using WindowSwitcher.Lib.Data.Platform.WindowAccess.Factories;
@@ -34,7 +32,6 @@ public static class PlatformServiceCollectionExtensions
 
         if (OperatingSystem.IsWindows())
         {
-            services.AddSingleton<ICommandRunner, WindowsCommandRunner>();
             services.AddSingleton<IFloatingPreviewPolicy, WindowsFloatingPreviewPolicy>();
             services.AddSingleton<INativeThumbnailRenderer, WindowsDwmNativeThumbnailRenderer>();
             services.AddSingleton<
@@ -45,7 +42,6 @@ public static class PlatformServiceCollectionExtensions
         }
         else if (OperatingSystem.IsLinux())
         {
-            services.AddSingleton<ICommandRunner, LinuxCommandRunner>();
             services.AddSingleton<IFloatingPreviewPolicy, LinuxFloatingPreviewPolicy>();
             services.AddSingleton<INativeThumbnailRenderer, NoOpNativeThumbnailRenderer>();
             services.AddSingleton<
@@ -112,7 +108,6 @@ public static class PlatformServiceCollectionExtensions
             ConfigFileMainWindowConfigurationService
         >();
 
-        services.AddSingleton<SystemInfoService>();
         return services;
     }
 

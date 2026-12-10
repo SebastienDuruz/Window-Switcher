@@ -26,7 +26,7 @@ All Linux frame providers target `PreviewFrameTiming.FramesPerSecond = 20` (`Fra
 | `NativeFrameBufferPool` | `PF/Abstractions/` | `AllocHGlobal` buffers, `HasAvailableBuffer`, frees leased buffers on return after dispose. |
 | `IPreviewSelectionReset` | `PF/Abstractions/` | `ResetSelection(id)`, `ResetAllSelections()`, `SelectionPromptChanged` event. PipeWire only. |
 | `IPreviewGpuFallback` | `PF/Abstractions/` | `DisableGpuFrames(id)`. PipeWire only. |
-| `IFloatingPreviewPolicy` | `Lib/SystemInfo/Abstractions/` | `UseNativeThumbnailPreview`, `ShowScreenshotControl`, `UseWindowBorder` (and `RefreshScreenshotWhenDeselected`, currently not read by the app). |
+| `IFloatingPreviewPolicy` | `Lib/SystemInfo/Abstractions/` | `UseNativeThumbnailPreview`, `ShowScreenshotControl`, `UseWindowBorder`. |
 | `INativeThumbnailRenderer` | `Lib/SystemInfo/Abstractions/` | DWM register/unregister; no-op on Linux. |
 
 ## Provider selection

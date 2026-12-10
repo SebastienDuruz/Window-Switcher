@@ -46,7 +46,7 @@ CI (`.github/workflows/tests.yml`) runs on `ubuntu-24.04` (with `build-essential
 | `Data/` | `WindowSwitcher.Lib/Data` (config accessor) |
 | `Models/` | `WindowSwitcher.Lib/Models` |
 | `Platform/` (+ `Input/`, `Keybinds/`, `X11/`) | `WindowSwitcher.Lib/Data/Platform` |
-| `Services/` | update services, system info, command runners, preview provider factory, keyboard startup status |
+| `Services/` | update services, preview provider factory, keyboard startup status |
 | `Windows/` | `WindowSwitcher/ViewModels` and `WindowSwitcher/Windows/Services` |
 | `Hosting/`, `Diagnostics/` | same folders in `WindowSwitcher` |
 | root | telemetry (`AppExceptionTests`, `NoOpAppTelemetryTests`) and shared helpers |

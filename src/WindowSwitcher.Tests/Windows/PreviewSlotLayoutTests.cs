@@ -1,4 +1,3 @@
-using System;
 using Avalonia;
 using WindowSwitcher.Windows.Services;
 using Xunit;

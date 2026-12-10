@@ -79,13 +79,12 @@ If `StartMinimized` is set it posts `HideToTray`.
 
 | Service | Windows | Linux |
 | --- | --- | --- |
-| `ICommandRunner` | `WindowsCommandRunner` | `LinuxCommandRunner` |
 | `IFloatingPreviewPolicy` | `WindowsFloatingPreviewPolicy` | `LinuxFloatingPreviewPolicy` |
 | `INativeThumbnailRenderer` | `WindowsDwmNativeThumbnailRenderer` | `NoOpNativeThumbnailRenderer` |
 | `IFloatingWindowHandleConfigurator` | `WindowsFloatingWindowHandleConfigurator` | `NoOpFloatingWindowHandleConfigurator` |
 | `IPlatformAppInfoProvider` | `WindowsPlatformAppInfoProvider` | `LinuxPlatformAppInfoProvider` |
 
-Shared registrations: `PlatformCapabilityStatus`; `WinAccessorBase` (`RuntimeWinAccessorFactory().Create()`); `IPreviewFrameProvider` (`RuntimePreviewFrameProviderFactory.Create(accessor)`); `IGlobalKeyboardListenerFactory` + `IGlobalKeyboardListener`; `HttpClient`; `IAppUpdateService` (`StoreManagedAppUpdateService` when the assembly metadata `TelemetryDistributionChannel` is `windows_store`, otherwise `GitHubAppUpdateService`); `IGlobalKeyboardStartupStatusService`; `IGlobalKeyboardService`; `IWindowKeybindManager`; `IWindowKeybindTargetCatalogService`; `IWindowKeybindActivator`; `IGlobalWindowKeybindRuntimeService`; `IAppTelemetry` (Sentry or no-op, see [Logging and telemetry](logging-and-telemetry.md)); `IFloatingWindowSettingsService`; `IMainWindowConfigurationService`; `SystemInfoService` (registered but not used by the app).
+Shared registrations: `PlatformCapabilityStatus`; `WinAccessorBase` (`RuntimeWinAccessorFactory().Create()`); `IPreviewFrameProvider` (`RuntimePreviewFrameProviderFactory.Create(accessor)`); `IGlobalKeyboardListenerFactory` + `IGlobalKeyboardListener`; `HttpClient`; `IAppUpdateService` (`StoreManagedAppUpdateService` when the assembly metadata `TelemetryDistributionChannel` is `windows_store`, otherwise `GitHubAppUpdateService`); `IGlobalKeyboardStartupStatusService`; `IGlobalKeyboardService`; `IWindowKeybindManager`; `IWindowKeybindTargetCatalogService`; `IWindowKeybindActivator`; `IGlobalWindowKeybindRuntimeService`; `IAppTelemetry` (Sentry or no-op, see [Logging and telemetry](logging-and-telemetry.md)); `IFloatingWindowSettingsService`; `IMainWindowConfigurationService`.
 
 Outside the container: `ConfigFileAccessor` (static `GetInstance()`), `StaticData`, `LinuxDependencies`, `LinuxSessionDetector`.
 
@@ -109,10 +108,6 @@ Closing the main window quits the application (the tray "Exit" item calls `MainW
 3. `Program.Main` `finally`: flush logs again, release the mutex.
 
 Keep telemetry shutdown before container disposal, and stop failures at `Debug` level (see the logging levels in `AGENTS.md`).
-
-## Known leftovers
-
-`Program.CreateLinuxRenderingModes` (`WS_DIAG_X11_RENDERER`) and `MainWindow` (`OnDiagResized`, `LogSizeDiagnostics`) still contain code marked `TEMP DIAG (resize bug): remove before commit`. Do not build on it.
 
 ## Tests
 

@@ -28,7 +28,7 @@ This folder describes how Window Switcher is built: architecture, features, and 
 | [Floating previews](features/floating-previews.md) | Floating window lifecycle, frame display, placement, size modes, interaction, highlight, hide/show |
 | [Global keybinds](features/global-keybinds.md) | Keyboard listeners (Windows hook, Linux evdev/uinput), filter rules, targets, activation, persistence, settings UI |
 | [Settings and UI](features/settings-and-ui.md) | Window/view model map, settings reference, resets, main window, theming, mock-up |
-| [Diagnostics and updates](features/diagnostics-and-updates.md) | About page data, missing dependency reporting, command runner, update services |
+| [Diagnostics and updates](features/diagnostics-and-updates.md) | About page data, missing dependency reporting, update services |
 | **Development** | |
 | [Testing](development/testing.md) | Test stack, helpers, conventions, folder mapping, coverage |
 | [Build and packaging](development/build-and-packaging.md) | MSBuild properties, native PipeWire build, packaging project |

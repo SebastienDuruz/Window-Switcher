@@ -1,5 +1,4 @@
 using Tmds.DBus;
-using WindowSwitcher.Lib.Data.Platform.WindowAccess.Accessors.KWin;
 
 namespace WindowSwitcher.Lib.Data.Platform.WindowAccess.Accessors.KWin.Abstractions;
 
