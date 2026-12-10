@@ -9,6 +9,7 @@ Each documentation file has a single role:
 | [`README.md`](README.md) | Users: features, installation, configuration, and build from source. |
 | `CONTRIBUTING.md` | Contributors: issues, branches, commit messages, and pull requests. |
 | [`AGENTS.md`](AGENTS.md) | Normative engineering rules, applied during development and code review. |
+| [`docs/`](docs/README.md) | Developers and agents: architecture, features, and implementation details, kept in sync with the code. |
 
 ## Before you start
 
@@ -69,6 +70,7 @@ Include this checklist in the description and tick each item:
 - [ ] `dotnet csharpier check .` passes
 - [ ] Tests are added or updated for business logic
 - [ ] `README.md` is updated if user-visible behavior changes
+- [ ] The affected pages in `docs/` are updated (see `docs/README.md`)
 - [ ] Any deviation from `AGENTS.md` is justified below
 ```
 
@@ -97,6 +99,7 @@ See [Privacy and error reporting](README.md#privacy-and-error-reporting) for wha
 
 ## Documentation and plans
 
+- The developer documentation in [`docs/`](docs/README.md) describes the architecture and implementation. Update the affected pages in the same pull request as the code; the mapping from code area to page is in `docs/README.md`.
 - Interface changes start in the HTML/CSS mock-up, `docs/mock-up/index.html`, which must stay in sync with the application.
 - README images are generated from the mock-up with `make mockup-svg` (output in `docs/readme/`); do not add screenshots.
 
