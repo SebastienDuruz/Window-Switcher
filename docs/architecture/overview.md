@@ -62,9 +62,9 @@ flowchart TB
 | `WindowAccess/Factories/` | `RuntimeWinAccessorFactory`, `RuntimePreviewFrameProviderFactory` | [Platform matrix](platform-matrix.md) |
 | `Keybinds/` | Global keyboard listeners (Windows hook, Linux evdev/uinput), keybind models, runtime, manager, activator | [Global keybinds](../features/global-keybinds.md) |
 | `Policies/` | Per-OS floating preview policy, DWM thumbnail renderer, window handle configurator | [Floating previews](../features/floating-previews.md) |
-| `SystemInfo/` | Abstractions for policies, renderers, command runner, app info provider | [Diagnostics and updates](../features/diagnostics-and-updates.md) |
+| `SystemInfo/` | Abstractions for policies, renderers, app info provider | [Diagnostics and updates](../features/diagnostics-and-updates.md) |
 | `Diagnostics/` | `PlatformCapabilityStatus`, per-OS app info providers | [Diagnostics and updates](../features/diagnostics-and-updates.md) |
-| `Commands/` | Process runners, Linux session detection, missing dependency registry | [Platform matrix](platform-matrix.md) |
+| `Commands/` | Linux session detection and missing dependency registry (`Commands/Dependencies/`) | [Platform matrix](platform-matrix.md) |
 | `Graphics/` | `LinuxEglPlatformConfigurator` (EGL selection) | [Preview capture](../features/preview-capture.md) |
 | `Interop/` | `User32Functions`, `Kernel32Functions`, `DwmFunctions` | — |
 

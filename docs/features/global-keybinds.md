@@ -47,8 +47,6 @@ flowchart LR
 - `Reset()` clears state when key-ups may have been lost (Linux device regeneration).
 - Keybind target ids and combinations are never logged (titles are embedded in target ids).
 
-`KeybindPressedStateTracker` (`K/Runtime/`) duplicates this logic but is only used by its tests.
-
 ## Windows listener
 
 `K/Listeners/Windows/WindowsGlobalKeyboardListener.cs` (+ `WindowsKeyboardHookProcessor`, `WindowsHotkeyMapper`):
@@ -164,4 +162,4 @@ Mapping tables must stay consistent; `KeyMappingConsistencyTests`, `WindowsHotke
 
 ## Tests
 
-`src/WindowSwitcher.Tests/Platform/Keybinds/`: `GlobalWindowKeybindRuntimeServiceTests`, `KeyCombinationParserTests`, `KeybindCatalogBuilderTests`, `KeyMappingConsistencyTests`, `WindowsHotkeyMapperTests`, `WindowKeybindManagerTests`, `WindowKeybindTargetCatalogServiceTests`, `WindowKeybindActivatorTests`, `KeybindPressedStateTrackerTests`. `Platform/Input/`: `GlobalKeyboardServiceTests`, `GlobalKeyboardEventMapperTests`, `WindowsKeyboardHookProcessorTests`, `LinuxGlobalKeyboardListenerTests`, `LinuxEvdevReaderTests`, `LinuxIoctlTests`, `NullGlobalKeyboardListenerTests`, `RuntimeGlobalKeyboardListenerFactoryTests`. `Windows/KeybindSettingsViewModelTests`, `Windows/AvaloniaKeybindCaptureMapperTests`, `Services/GlobalKeyboardStartupStatusServiceTests`.
+`src/WindowSwitcher.Tests/Platform/Keybinds/`: `GlobalWindowKeybindRuntimeServiceTests`, `KeyCombinationParserTests`, `KeybindCatalogBuilderTests`, `KeyMappingConsistencyTests`, `WindowsHotkeyMapperTests`, `WindowKeybindManagerTests`, `WindowKeybindTargetCatalogServiceTests`, `WindowKeybindActivatorTests`. `Platform/Input/`: `GlobalKeyboardServiceTests`, `GlobalKeyboardEventMapperTests`, `WindowsKeyboardHookProcessorTests`, `LinuxGlobalKeyboardListenerTests`, `LinuxEvdevReaderTests`, `LinuxIoctlTests`, `NullGlobalKeyboardListenerTests`, `RuntimeGlobalKeyboardListenerFactoryTests`. `Windows/KeybindSettingsViewModelTests`, `Windows/AvaloniaKeybindCaptureMapperTests`, `Services/GlobalKeyboardStartupStatusServiceTests`.

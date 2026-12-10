@@ -54,21 +54,6 @@ internal sealed class InputDeviceDiscovery : ILinuxInputDeviceDiscovery
         return devices;
     }
 
-    /// <summary>
-    /// Probes a specific device path.
-    /// </summary>
-    /// <param name="path">Absolute evdev node path (for example <c>/dev/input/event3</c>).</param>
-    /// <param name="ct">Cancellation token used before probing starts.</param>
-    /// <returns>
-    /// Device info when probing succeeds, an inaccessible placeholder on permission errors,
-    /// or <see langword="null"/> when the node no longer exists.
-    /// </returns>
-    public Task<InputDeviceInfo?> ProbeAsync(string path, CancellationToken ct = default)
-    {
-        ct.ThrowIfCancellationRequested();
-        return Task.Run(() => Probe(path), ct);
-    }
-
     private static InputDeviceInfo? Probe(string path)
     {
         var fd = LinuxNative.OpenReadOnlyNonBlocking(path);

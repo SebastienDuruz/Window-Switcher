@@ -64,11 +64,6 @@ static class Program
 
     private static X11RenderingMode[] CreateLinuxRenderingModes()
     {
-        // TEMP DIAG (resize bug): remove before commit.
-        string? forcedRenderer = Environment.GetEnvironmentVariable("WS_DIAG_X11_RENDERER");
-        if (Enum.TryParse(forcedRenderer, ignoreCase: true, out X11RenderingMode forcedMode))
-            return [forcedMode, X11RenderingMode.Software];
-
         // Under a Wayland session the app runs through Xwayland. With the Egl and Vulkan
         // renderers, opening a small popup (a menu, for instance) can make KWin reject the
         // GPU buffer Xwayland forwards and disconnect Xwayland, which closes every X11 client

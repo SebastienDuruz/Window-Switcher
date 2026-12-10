@@ -201,23 +201,6 @@ public class ConfigFileAccessor
         WriteConfigAtomicIfCurrent(snapshot, snapshotVersion);
     }
 
-    /// <summary>
-    /// Asynchronously persists the current user settings.
-    /// </summary>
-    /// <param name="cancellationToken">Token used to cancel the write.</param>
-    public async Task WriteUserSettingsAsync(CancellationToken cancellationToken = default)
-    {
-        ConfigFile snapshot;
-        long snapshotVersion;
-        lock (_syncRoot)
-        {
-            (snapshot, snapshotVersion) = CreatePersistSnapshotLocked();
-        }
-
-        await WriteConfigAtomicIfCurrentAsync(snapshot, snapshotVersion, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
     public ConfigFile Config
     {
         get

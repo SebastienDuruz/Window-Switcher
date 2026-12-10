@@ -16,9 +16,6 @@ public static class DwmFunctions
     public static extern int DwmUnregisterThumbnail(IntPtr thumb);
 
     [DllImport("dwmapi.dll")]
-    public static extern int DwmQueryThumbnailSourceSize(IntPtr thumb, out PSIZE size);
-
-    [DllImport("dwmapi.dll")]
     public static extern int DwmUpdateThumbnailProperties(
         IntPtr hThumb,
         ref DWM_THUMBNAIL_PROPERTIES props
@@ -35,31 +32,11 @@ public static class DwmFunctions
         public bool fSourceClientAreaOnly;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct PSIZE
-    {
-        public int x;
-        public int y;
-    }
-
     public struct Rect(int left, int top, int right, int bottom)
     {
         public int Left = left;
         public int Top = top;
         public int Right = right;
         public int Bottom = bottom;
-
-        public List<Rect> AsList() => new List<Rect> { this };
-
-        public Rect Scale(double percentage) =>
-            new Rect(
-                (int)(Left * percentage),
-                (int)(Top * percentage),
-                (int)(Right * percentage),
-                (int)(Bottom * percentage)
-            );
-
-        public Rect MakeSmaller(int size) =>
-            new Rect(Left + size, Top + size, Right - size, Bottom - size);
     }
 }
