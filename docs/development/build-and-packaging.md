@@ -15,6 +15,8 @@ User-facing build instructions are in the README sections "Build from source" an
 
 `WinExe`, `net10.0`, nullable, unsafe blocks, `app.manifest`, compiled bindings by default, **no implicit usings**. Packages: Avalonia 12 (Desktop, X11, Fluent, ColorPicker, Inter), CommunityToolkit.Mvvm, Microsoft.Extensions.DependencyInjection, Serilog (+ Async and File sinks), Sentry (only with telemetry), NSIS (Windows hosts). Target `ExcludePipeWireNativeFromNonLinuxPublish` removes `libwindowswitcher-pipewire.so` from non-Linux publish output.
 
+`src/WindowSwitcher/.editorconfig` sets `avalonia_xaml_diagnostic.AVLN3001.severity = none`: `FloatingWindow` and `SettingsWindow` are only created from code with their dependencies, so they have no public parameterless constructor and cannot be loaded by the XAML runtime loader or the previewer. The Avalonia XAML compiler applies this key to the whole project, not per file.
+
 ## `src/WindowSwitcher.Lib/WindowSwitcher.Lib.csproj`
 
 `net10.0`, implicit usings, nullable, unsafe blocks. Packages: Avalonia, Newtonsoft.Json, Serilog, Tmds.DBus.
