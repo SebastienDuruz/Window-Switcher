@@ -15,7 +15,6 @@ internal sealed class WindowsWinAccessor : WinAccessorBase
     private const uint GaRootOwner = 3;
     private const uint InputMouse = 0;
     private const int SwRestore = 9;
-    private const int SwShow = 5;
     private static readonly ILogger Logger = Log.ForContext<WindowsWinAccessor>();
 
     // Shared across enumerations: the periodic refresh runs every 250 ms and reading the
@@ -177,78 +176,40 @@ internal sealed class WindowsWinAccessor : WinAccessorBase
 
     /// <summary>
     /// Brings a window to the foreground and returns whether it really holds the foreground
-    /// afterwards. <c>SetForegroundWindow</c> can be refused by the foreground lock while
-    /// <c>BringWindowToTop</c> still raises the window, which would leave a visible window that
-    /// does not receive the keyboard.
+    /// afterwards.
     /// </summary>
+    /// <remarks>
+    /// A keybind registered with <c>RegisterHotKey</c> gives this process the right to move the
+    /// foreground, and so does a click on a preview: a plain <c>SetForegroundWindow</c> is then
+    /// enough. <c>AttachThreadInput</c> is not used, because attaching to a busy client thread
+    /// can block. Only when Windows refuses the request (a keybind handled by the keyboard hook)
+    /// is the foreground lock released with an empty mouse input and the request sent again.
+    /// </remarks>
     private static bool BringWindowToFront(IntPtr windowHandle)
     {
         if (windowHandle == IntPtr.Zero)
             return false;
 
-        bool isMinimized = User32Functions.IsIconic(windowHandle);
-        if (isMinimized)
-            _ = User32Functions.ShowWindow(windowHandle, SwRestore);
+        IntPtr foregroundBeforeHandle = User32Functions.GetForegroundWindow();
+        _ = User32Functions.SetForegroundWindow(windowHandle);
 
-        IntPtr foregroundWindowHandle = User32Functions.GetForegroundWindow();
-        uint currentThreadId = Kernel32Functions.GetCurrentThreadId();
-        uint foregroundThreadId =
-            foregroundWindowHandle == IntPtr.Zero
-                ? 0
-                : User32Functions.GetWindowThreadProcessId(foregroundWindowHandle, out _);
-        uint targetThreadId = User32Functions.GetWindowThreadProcessId(windowHandle, out _);
-
-        bool attachedToForeground = false;
-        bool attachedToTarget = false;
-
-        try
+        // Retry only while the foreground has not moved: when another window took it in the
+        // meantime (a newer activation, the user), taking it back would focus the wrong client.
+        if (
+            !IsForegroundWindow(windowHandle)
+            && User32Functions.GetForegroundWindow() == foregroundBeforeHandle
+        )
         {
-            if (foregroundThreadId != 0 && foregroundThreadId != currentThreadId)
-            {
-                attachedToForeground = User32Functions.AttachThreadInput(
-                    currentThreadId,
-                    foregroundThreadId,
-                    true
-                );
-            }
-
-            if (
-                targetThreadId != 0
-                && targetThreadId != currentThreadId
-                && targetThreadId != foregroundThreadId
-            )
-            {
-                attachedToTarget = User32Functions.AttachThreadInput(
-                    currentThreadId,
-                    targetThreadId,
-                    true
-                );
-            }
-
-            _ = User32Functions.BringWindowToTop(windowHandle);
+            SendEmptyMouseInput();
             _ = User32Functions.SetForegroundWindow(windowHandle);
-            if (!IsForegroundWindow(windowHandle))
-            {
-                // Windows only lets the process that received the last input event move the
-                // foreground. Injecting an empty mouse input makes this process that one, then
-                // the request is sent again.
-                SendEmptyMouseInput();
-                _ = User32Functions.SetForegroundWindow(windowHandle);
-            }
-
-            if (!isMinimized)
-                _ = User32Functions.ShowWindow(windowHandle, SwShow);
-
-            return IsForegroundWindow(windowHandle);
         }
-        finally
-        {
-            if (attachedToTarget)
-                _ = User32Functions.AttachThreadInput(currentThreadId, targetThreadId, false);
 
-            if (attachedToForeground)
-                _ = User32Functions.AttachThreadInput(currentThreadId, foregroundThreadId, false);
-        }
+        // Asynchronous restore: a busy client cannot block the activation, and the window is
+        // already foreground while it restores.
+        if (User32Functions.IsIconic(windowHandle))
+            _ = User32Functions.ShowWindowAsync(windowHandle, SwRestore);
+
+        return IsForegroundWindow(windowHandle);
     }
 
     /// <summary>

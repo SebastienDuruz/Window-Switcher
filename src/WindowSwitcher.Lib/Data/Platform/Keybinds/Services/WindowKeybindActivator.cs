@@ -15,6 +15,11 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
     private static readonly TimeSpan RecentWindowsMaxAge = TimeSpan.FromSeconds(1);
 
     private readonly object _syncRoot = new();
+
+    // One activation at a time: two overlapping activations race on the OS foreground, and a
+    // cycle step must start from the window the previous step activated. No wait handle is ever
+    // created, so the semaphore holds no OS resource and is not disposed.
+    private readonly SemaphoreSlim _activationGate = new(1, 1);
     private readonly WinAccessorBase _accessor;
     private readonly Func<
         IReadOnlyCollection<WindowConfig>,
@@ -45,6 +50,9 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Activations run one after the other, in the order they were requested.
+    /// </remarks>
     public async Task<bool> TryActivateTargetAsync(
         string targetId,
         CancellationToken cancellationToken = default
@@ -53,6 +61,23 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
         if (string.IsNullOrWhiteSpace(targetId))
             return false;
 
+        await _activationGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await TryActivateTargetCoreAsync(targetId, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            _activationGate.Release();
+        }
+    }
+
+    private async Task<bool> TryActivateTargetCoreAsync(
+        string targetId,
+        CancellationToken cancellationToken
+    )
+    {
         string normalizedTargetId = targetId.Trim().ToLowerInvariant();
         if (
             string.Equals(

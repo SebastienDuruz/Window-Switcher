@@ -80,6 +80,7 @@ A client binding is keyed on process **and exact title**: if the title changes, 
 
 ## Activation (`WindowKeybindActivator`)
 
+- **One activation at a time:** `TryActivateTargetAsync` waits on `_activationGate` (`SemaphoreSlim(1,1)`), so overlapping keybinds run in the order they were pressed. A cycle step therefore starts from the window the previous step activated, and two activations never race on the OS foreground.
 - Windows are looked up in the accessor's recent snapshot (`TryGetRecentWindows`, max age 1 s), else `GetWindowsAsync`.
 - **Cycle candidates** re-apply the filters from `config.json`: title contains a whitelist entry, title not equal to a blacklist entry (the temporary blacklist is not applied here). The order is kept stable across cycles (`_cycleOrderWindowIds`), new windows appended.
 - **Anchor** for next/previous: the OS foreground window (Windows only), else the last activated client, else first/last.

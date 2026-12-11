@@ -8,9 +8,6 @@ internal static class Kernel32Functions
     internal const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
     internal const int ERROR_ACCESS_DENIED = 5;
 
-    [DllImport("kernel32.dll")]
-    internal static extern uint GetCurrentThreadId();
-
     [DllImport("kernel32.dll", SetLastError = true)]
     internal static extern IntPtr OpenProcess(
         uint desiredAccess,
