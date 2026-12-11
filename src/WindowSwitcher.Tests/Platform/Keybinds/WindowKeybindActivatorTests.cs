@@ -289,6 +289,50 @@ public sealed class WindowKeybindActivatorTests
         Assert.Equal(new[] { "w-2" }, accessor.RaisedWindowIds);
     }
 
+    [Fact]
+    public async Task TryActivateTarget_OverlappingNextClientPresses_ActivateOneAfterTheOther()
+    {
+        var accessor = new GatedFakeWinAccessor(
+            CreateWindow("w-1", "Editor", "code"),
+            CreateWindow("w-2", "Terminal", "wezterm"),
+            CreateWindow("w-3", "Browser", "firefox")
+        );
+        var sut = new WindowKeybindActivator(accessor, SelectAll);
+
+        Task<bool> first = sut.TryActivateTargetAsync(KeybindBuiltInTargets.NextClientTargetId);
+        await accessor.FirstActivationStarted.WaitAsync(TestContext.Current.CancellationToken);
+        Task<bool> second = sut.TryActivateTargetAsync(KeybindBuiltInTargets.NextClientTargetId);
+
+        Assert.False(second.IsCompleted);
+        accessor.ReleaseFirstActivation();
+
+        Assert.True(await first);
+        Assert.True(await second);
+        // The second press starts from the window the first one activated, not from the window
+        // that was in the foreground when it was pressed.
+        Assert.Equal(new[] { "w-1", "w-2" }, accessor.RaisedWindowIds);
+        Assert.Equal(1, accessor.MaxConcurrentActivations);
+    }
+
+    [Fact]
+    public async Task TryActivateTarget_OverlappingWindowTargets_LastRequestEndsInTheForeground()
+    {
+        WindowConfig editor = CreateWindow("w-1", "Editor", "code");
+        WindowConfig terminal = CreateWindow("w-2", "Terminal", "wezterm");
+        var accessor = new GatedFakeWinAccessor(editor, terminal);
+        var sut = new WindowKeybindActivator(accessor, SelectAll);
+
+        Task<bool> first = sut.TryActivateTargetAsync(WindowTargetKeyFactory.Create(editor));
+        await accessor.FirstActivationStarted.WaitAsync(TestContext.Current.CancellationToken);
+        Task<bool> second = sut.TryActivateTargetAsync(WindowTargetKeyFactory.Create(terminal));
+        accessor.ReleaseFirstActivation();
+
+        Assert.True(await first);
+        Assert.True(await second);
+        Assert.Equal("w-2", accessor.ActiveWindowId);
+        Assert.Equal(1, accessor.MaxConcurrentActivations);
+    }
+
     private static WindowConfig CreateWindow(string id, string title, string process)
     {
         return new WindowConfig
@@ -367,6 +411,80 @@ public sealed class WindowKeybindActivatorTests
             _windows.Remove(target);
             _windows.Insert(0, target);
             return Task.FromResult(true);
+        }
+
+        public override Task<bool> TryRenameWindowAsync(
+            string windowId,
+            string windowTitle,
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult(true);
+    }
+
+    /// <summary>
+    /// Holds the first activation until the test releases it, makes each activated window the
+    /// active one, and records how many activations ran at the same time.
+    /// </summary>
+    private sealed class GatedFakeWinAccessor(params WindowConfig[] windows) : WinAccessorBase
+    {
+        private readonly TaskCompletionSource _firstActivationStarted = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly TaskCompletionSource _firstActivationReleased = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        private readonly object _syncRoot = new();
+        private int _activationCount;
+        private int _concurrentActivations;
+
+        public Task FirstActivationStarted => _firstActivationStarted.Task;
+        public List<string> RaisedWindowIds { get; } = [];
+        public string? ActiveWindowId { get; private set; }
+        public int MaxConcurrentActivations { get; private set; }
+
+        public void ReleaseFirstActivation() => _firstActivationReleased.TrySetResult();
+
+        public override Task<IReadOnlyCollection<WindowConfig>?> TryGetWindowsAsync(
+            CancellationToken cancellationToken = default
+        ) => Task.FromResult<IReadOnlyCollection<WindowConfig>?>(windows);
+
+        public override Task<string?> TryGetActiveWindowIdAsync(
+            CancellationToken cancellationToken = default
+        )
+        {
+            lock (_syncRoot)
+                return Task.FromResult(ActiveWindowId);
+        }
+
+        public override async Task<bool> TryActivateWindowAsync(
+            string windowId,
+            CancellationToken cancellationToken = default
+        )
+        {
+            bool isFirst;
+            lock (_syncRoot)
+            {
+                isFirst = ++_activationCount == 1;
+                _concurrentActivations++;
+                MaxConcurrentActivations = Math.Max(
+                    MaxConcurrentActivations,
+                    _concurrentActivations
+                );
+            }
+
+            if (isFirst)
+            {
+                _firstActivationStarted.TrySetResult();
+                await _firstActivationReleased.Task.ConfigureAwait(false);
+            }
+
+            lock (_syncRoot)
+            {
+                RaisedWindowIds.Add(windowId);
+                ActiveWindowId = windowId;
+                _concurrentActivations--;
+            }
+
+            return true;
         }
 
         public override Task<bool> TryRenameWindowAsync(
