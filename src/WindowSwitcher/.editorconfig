@@ -1,0 +1,6 @@
+# AVLN3001: a window without a public parameterless constructor cannot be loaded by the XAML
+# runtime loader or the previewer. FloatingWindow and SettingsWindow are only created from code,
+# with their dependencies, so the warning is expected for them. The Avalonia XAML compiler reads
+# this key for the whole project; it does not honour per-file sections.
+[*.axaml]
+avalonia_xaml_diagnostic.AVLN3001.severity = none
