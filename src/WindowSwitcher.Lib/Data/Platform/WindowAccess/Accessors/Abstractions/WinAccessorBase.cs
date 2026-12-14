@@ -124,6 +124,12 @@ public abstract class WinAccessorBase : IDisposable
         CancellationToken cancellationToken = default
     );
 
+    // The Windows shortcut queue already calls this off the UI and keyboard-hook threads.
+    internal virtual Task<bool> TryActivateWindowFromKeybindAsync(
+        string windowId,
+        CancellationToken cancellationToken
+    ) => TryActivateWindowAsync(windowId, cancellationToken);
+
     /// <summary>
     /// Attempts to rename a window.
     /// </summary>

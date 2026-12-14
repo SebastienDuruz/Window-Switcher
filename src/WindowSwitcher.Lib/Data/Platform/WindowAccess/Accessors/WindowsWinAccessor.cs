@@ -16,6 +16,14 @@ internal sealed class WindowsWinAccessor : WinAccessorBase
     private const uint InputMouse = 0;
     private const int SwRestore = 9;
     private static readonly ILogger Logger = Log.ForContext<WindowsWinAccessor>();
+    private readonly WindowsForegroundActivation _foregroundActivation = new(
+        User32Functions.GetForegroundWindow,
+        handle => User32Functions.GetAncestor(handle, GaRootOwner),
+        User32Functions.SetForegroundWindow,
+        SendEmptyMouseInput,
+        RestoreIfMinimized,
+        Logger
+    );
 
     // Shared across enumerations: the periodic refresh runs every 250 ms and reading the
     // same processes again on each tick is wasted work.
@@ -149,94 +157,45 @@ internal sealed class WindowsWinAccessor : WinAccessorBase
     public override Task<bool> TryActivateWindowAsync(
         string windowId,
         CancellationToken cancellationToken = default
-    )
-    {
-        return Task.Run(
-            () =>
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (
-                    !IntPtr.TryParse(windowId, out IntPtr windowHandle)
-                    || windowHandle == IntPtr.Zero
-                )
-                    return false;
-
-                if (BringWindowToFront(windowHandle))
-                    return true;
-
-                Logger.Warning(
-                    "Windows refused to bring window {WindowHandle} to the foreground",
-                    windowHandle
-                );
-                return false;
-            },
+    ) =>
+        Task.Run(
+            () => TryActivateWindowFromKeybindAsync(windowId, cancellationToken),
             cancellationToken
         );
+
+    internal override Task<bool> TryActivateWindowFromKeybindAsync(
+        string windowId,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (
+            !IntPtr.TryParse(windowId, out IntPtr windowHandle)
+            || !User32Functions.IsWindow(windowHandle)
+        )
+            return Task.FromResult(false);
+
+        return _foregroundActivation.TryActivateAsync(windowHandle, cancellationToken);
     }
 
-    /// <summary>
-    /// Brings a window to the foreground and returns whether it really holds the foreground
-    /// afterwards.
-    /// </summary>
-    /// <remarks>
-    /// A keybind registered with <c>RegisterHotKey</c> gives this process the right to move the
-    /// foreground, and so does a click on a preview: a plain <c>SetForegroundWindow</c> is then
-    /// enough. <c>AttachThreadInput</c> is not used, because attaching to a busy client thread
-    /// can block. Only when Windows refuses the request (a keybind handled by the keyboard hook)
-    /// is the foreground lock released with an empty mouse input and the request sent again.
-    /// </remarks>
-    private static bool BringWindowToFront(IntPtr windowHandle)
+    private static void RestoreIfMinimized(IntPtr windowHandle)
     {
-        if (windowHandle == IntPtr.Zero)
-            return false;
-
-        IntPtr foregroundBeforeHandle = User32Functions.GetForegroundWindow();
-        _ = User32Functions.SetForegroundWindow(windowHandle);
-
-        // Retry only while the foreground has not moved: when another window took it in the
-        // meantime (a newer activation, the user), taking it back would focus the wrong client.
-        if (
-            !IsForegroundWindow(windowHandle)
-            && User32Functions.GetForegroundWindow() == foregroundBeforeHandle
-        )
-        {
-            SendEmptyMouseInput();
-            _ = User32Functions.SetForegroundWindow(windowHandle);
-        }
-
-        // Asynchronous restore: a busy client cannot block the activation, and the window is
-        // already foreground while it restores.
+        // Post the restore after acceptance. A refused activation must not restore a window.
         if (User32Functions.IsIconic(windowHandle))
             _ = User32Functions.ShowWindowAsync(windowHandle, SwRestore);
-
-        return IsForegroundWindow(windowHandle);
     }
 
-    /// <summary>
-    /// Returns whether the foreground is the window itself or one of its owned windows (a dialog
-    /// opened by the client keeps the keyboard inside that client).
-    /// </summary>
-    private static bool IsForegroundWindow(IntPtr windowHandle)
-    {
-        IntPtr foregroundWindowHandle = User32Functions.GetForegroundWindow();
-        if (foregroundWindowHandle == IntPtr.Zero)
-            return false;
-
-        return foregroundWindowHandle == windowHandle
-            || User32Functions.GetAncestor(foregroundWindowHandle, GaRootOwner) == windowHandle;
-    }
-
-    private static void SendEmptyMouseInput()
+    private static bool SendEmptyMouseInput()
     {
         // No movement, no button: the input changes nothing on screen, it only refreshes the
         // "last input event" owner. A failure (UIPI against an elevated foreground) leaves the
         // foreground lock in place and the caller reports the activation as refused.
         User32Functions.MouseInputRecord[] inputs = [new() { Type = InputMouse }];
-        _ = User32Functions.SendInput(
-            (uint)inputs.Length,
-            inputs,
-            Marshal.SizeOf<User32Functions.MouseInputRecord>()
-        );
+        return User32Functions.SendInput(
+                (uint)inputs.Length,
+                inputs,
+                Marshal.SizeOf<User32Functions.MouseInputRecord>()
+            ) == inputs.Length;
     }
 
     public override Task<bool> TryRenameWindowAsync(
