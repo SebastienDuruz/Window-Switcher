@@ -21,7 +21,10 @@ public sealed class GlobalWindowKeybindRuntimeService
     private readonly INativeHotkeySource? _nativeHotkeySource;
     private readonly ILogger _logger;
     private readonly HashSet<KeybindModifier> _pressedModifiers = [];
-    private readonly HashSet<KeybindPrimaryKey> _consumedPrimaryKeys = [];
+    private readonly Dictionary<
+        KeybindPrimaryKey,
+        KeyboardEventRouting
+    > _primaryKeyReleaseRouting = [];
     private KeybindFilterCatalogSnapshot _catalogSnapshot = KeybindFilterCatalogSnapshot.Empty;
     private WindowsKeybindQueue? _windowsKeybindQueue;
     private bool _isDisposed;
@@ -193,17 +196,19 @@ public sealed class GlobalWindowKeybindRuntimeService
         if (primaryKey == KeybindPrimaryKey.None)
             return KeyboardFilterDecision.Forward();
 
-        // Only the primary key of a matched shortcut is swallowed, from its press to its release.
+        // The initial press decides how to route its release, even if modifiers have changed.
         if (resolvedEvent.State == GlobalKeyState.Up)
         {
-            return _consumedPrimaryKeys.Remove(primaryKey)
+            return
+                _primaryKeyReleaseRouting.Remove(primaryKey, out KeyboardEventRouting routing)
+                && routing == KeyboardEventRouting.Consume
                 ? KeyboardFilterDecision.Consume()
                 : KeyboardFilterDecision.Forward();
         }
 
         if (resolvedEvent.IsRepeat)
         {
-            return _consumedPrimaryKeys.Contains(primaryKey)
+            return _primaryKeyReleaseRouting.ContainsKey(primaryKey)
                 ? KeyboardFilterDecision.Consume()
                 : KeyboardFilterDecision.Forward();
         }
@@ -212,16 +217,15 @@ public sealed class GlobalWindowKeybindRuntimeService
         if (!_catalogSnapshot.TryResolveTarget(combination, out string targetId))
             return KeyboardFilterDecision.Forward();
 
-        _consumedPrimaryKeys.Add(primaryKey);
         if (_nativeHotkeySource?.IsHotkeyRegistered(combination) == true)
         {
-            // The press must reach the system hotkey service: it swallows the key itself and
-            // reports it as WM_HOTKEY, which also lets this process move the foreground window.
-            // The activation starts from that notification; repeats and the release are still
-            // consumed here.
+            // Windows handles the press as WM_HOTKEY and needs the release to rearm MOD_NOREPEAT.
+            // The hook still consumes autorepeat presses, including after a modifier is released.
+            _primaryKeyReleaseRouting[primaryKey] = KeyboardEventRouting.Forward;
             return KeyboardFilterDecision.Forward();
         }
 
+        _primaryKeyReleaseRouting[primaryKey] = KeyboardEventRouting.Consume;
         if (_windowsKeybindQueue is { } queue)
             queue.Enqueue(targetId);
         else
@@ -280,7 +284,7 @@ public sealed class GlobalWindowKeybindRuntimeService
     private void ResetStateUnsafe()
     {
         _pressedModifiers.Clear();
-        _consumedPrimaryKeys.Clear();
+        _primaryKeyReleaseRouting.Clear();
     }
 
     private void OnNativeHotkeyPressed(object? sender, KeyCombination combination)
