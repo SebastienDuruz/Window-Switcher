@@ -40,10 +40,10 @@ flowchart LR
 
 - Not running or unresolvable key → **Forward**.
 - **Modifiers (Ctrl, Alt, Shift, Meta) are always forwarded** and tracked in `_pressedModifiers`, so the system never sees them stuck. Consequence: the desktop may still react to a standalone Alt or Meta tap.
-- Primary key down → build `KeyCombination` from the pressed modifiers; no match → Forward. On a match the key is added to `_consumedPrimaryKeys` and:
-  - if the combination is registered as a Windows native hotkey → **Forward** (the system swallows it via `RegisterHotKey`; activation comes from `WM_HOTKEY`, which grants foreground rights);
-  - else → enqueue the target on Windows or start `ActivateTargetAsync` on Linux, then **Consume**.
-- Repeat and up of a consumed primary key → Consume; otherwise Forward.
+- Primary key down → build `KeyCombination` from the pressed modifiers; no match → Forward.
+  - For a registered Windows hotkey, **Forward** the press and release. Activation comes from `WM_HOTKEY` and Windows needs the release so the next press can trigger it with `MOD_NOREPEAT`.
+  - Otherwise enqueue the target on Windows or start `ActivateTargetAsync` on Linux. **Consume** the press and release.
+- The initial match determines release routing even if the user releases a modifier first. Autorepeat is consumed for either kind of matched shortcut. Unmatched keys are forwarded.
 - `Reset()` clears state when key-ups may have been lost (Linux device regeneration).
 - Keybind target ids and combinations are never logged (titles are embedded in target ids).
 

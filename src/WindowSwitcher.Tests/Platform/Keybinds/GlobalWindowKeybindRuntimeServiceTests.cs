@@ -306,32 +306,43 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
         Assert.Equal(requestCount, listener.HotkeyRequests.Count);
     }
 
-    [Fact]
-    public async Task ProcessEvent_LetsARegisteredHotkeyReachTheSystem_AndConsumesItsRelease()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProcessEvent_ForwardsRegisteredHotkeyPressAndRelease(bool withAlt)
     {
         var listener = new FakeNativeHotkeyListener();
         var manager = new FakeWindowKeybindManager();
-        var altTab = new KeyCombination { Alt = true, Key = KeybindPrimaryKey.Tab };
-        manager.SetBindings(("builtin:next-client", altTab));
-        listener.RegisteredHotkeys.Add(altTab);
+        var shortcut = new KeyCombination { Alt = withAlt, Key = KeybindPrimaryKey.S };
+        manager.SetBindings(("builtin:next-client", shortcut));
+        listener.RegisteredHotkeys.Add(shortcut);
         var activator = new FakeWindowKeybindActivator();
         await using var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
         await sut.StartAsync();
 
-        _ = sut.ProcessEvent(CreateWindowsEvent("VK_12", GlobalKeyState.Down));
-        KeyboardFilterDecision tabDown = sut.ProcessEvent(
-            CreateWindowsEvent("VK_09", GlobalKeyState.Down)
-        );
-        KeyboardFilterDecision tabRepeat = sut.ProcessEvent(
-            CreateWindowsEvent("VK_09", GlobalKeyState.Down, isRepeat: true)
-        );
-        KeyboardFilterDecision tabUp = sut.ProcessEvent(
-            CreateWindowsEvent("VK_09", GlobalKeyState.Up)
-        );
+        for (int press = 0; press < 2; press++)
+        {
+            if (withAlt)
+                _ = sut.ProcessEvent(CreateWindowsEvent("VK_12", GlobalKeyState.Down));
 
-        Assert.Equal(KeyboardEventRouting.Forward, tabDown.Routing);
-        Assert.Equal(KeyboardEventRouting.Consume, tabRepeat.Routing);
-        Assert.Equal(KeyboardEventRouting.Consume, tabUp.Routing);
+            KeyboardFilterDecision down = sut.ProcessEvent(
+                CreateWindowsEvent("VK_53", GlobalKeyState.Down)
+            );
+
+            if (withAlt)
+                _ = sut.ProcessEvent(CreateWindowsEvent("VK_12", GlobalKeyState.Up));
+
+            KeyboardFilterDecision repeat = sut.ProcessEvent(
+                CreateWindowsEvent("VK_53", GlobalKeyState.Down, isRepeat: true)
+            );
+            KeyboardFilterDecision up = sut.ProcessEvent(
+                CreateWindowsEvent("VK_53", GlobalKeyState.Up)
+            );
+
+            Assert.Equal(KeyboardEventRouting.Forward, down.Routing);
+            Assert.Equal(KeyboardEventRouting.Consume, repeat.Routing);
+            Assert.Equal(KeyboardEventRouting.Forward, up.Routing);
+        }
         Assert.Empty(activator.ActivatedTargetIds);
     }
 
@@ -350,8 +361,12 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
         KeyboardFilterDecision f1Down = sut.ProcessEvent(
             CreateWindowsEvent("VK_70", GlobalKeyState.Down)
         );
+        KeyboardFilterDecision f1Up = sut.ProcessEvent(
+            CreateWindowsEvent("VK_70", GlobalKeyState.Up)
+        );
 
         Assert.Equal(KeyboardEventRouting.Consume, f1Down.Routing);
+        Assert.Equal(KeyboardEventRouting.Consume, f1Up.Routing);
         await activator.FirstActivation.WaitAsync(TestContext.Current.CancellationToken);
         Assert.Equal(new[] { "builtin:next-client" }, activator.ActivatedTargetIds);
     }
