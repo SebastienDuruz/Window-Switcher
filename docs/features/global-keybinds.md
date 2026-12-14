@@ -42,7 +42,7 @@ flowchart LR
 - **Modifiers (Ctrl, Alt, Shift, Meta) are always forwarded** and tracked in `_pressedModifiers`, so the system never sees them stuck. Consequence: the desktop may still react to a standalone Alt or Meta tap.
 - Primary key down → build `KeyCombination` from the pressed modifiers; no match → Forward. On a match the key is added to `_consumedPrimaryKeys` and:
   - if the combination is registered as a Windows native hotkey → **Forward** (the system swallows it via `RegisterHotKey`; activation comes from `WM_HOTKEY`, which grants foreground rights);
-  - else → start `ActivateTargetAsync` (not awaited) and **Consume**.
+  - else → enqueue the target on Windows or start `ActivateTargetAsync` on Linux, then **Consume**.
 - Repeat and up of a consumed primary key → Consume; otherwise Forward.
 - `Reset()` clears state when key-ups may have been lost (Linux device regeneration).
 - Keybind target ids and combinations are never logged (titles are embedded in target ids).
@@ -80,12 +80,13 @@ A client binding is keyed on process **and exact title**: if the title changes, 
 
 ## Activation (`WindowKeybindActivator`)
 
-- **One activation at a time:** `TryActivateTargetAsync` waits on `_activationGate` (`SemaphoreSlim(1,1)`), so overlapping keybinds run in the order they were pressed. A cycle step therefore starts from the window the previous step activated, and two activations never race on the OS foreground.
-- Windows are looked up in the accessor's recent snapshot (`TryGetRecentWindows`, max age 1 s), else `GetWindowsAsync`.
+- **One activation at a time:** On Windows, `WM_HOTKEY` and hook matches enter the same single-reader queue in delivery order. The queue runs off the input and UI threads and cancels pending work on runtime stop. `WindowKeybindActivator` also uses a semaphore to serialize calls made directly to the activator.
+- The accessor's recent snapshot (`TryGetRecentWindows`, max age 1 s) supplies known targets. A cache miss falls back to `GetWindowsAsync` so newly opened or renamed windows can still be found. On Windows the worker calls the native activation path directly from the resolved target.
 - **Cycle candidates** re-apply the filters from `config.json`: title contains a whitelist entry, title not equal to a blacklist entry (the temporary blacklist is not applied here). The order is kept stable across cycles (`_cycleOrderWindowIds`), new windows appended.
 - **Anchor** for next/previous: the OS foreground window (Windows only), else the last activated client, else first/last.
 - **Active client** (`_lastActivatedClientId`) is updated after each successful activation and by `NotifyWindowActivated` (called by `FloatingPreviewCoordinator` when the user activates from a preview or the main list). "Focus active client" uses only this value.
 - `WindowActivated` is raised after every success; `FloatingPreviewCoordinator` marshals it to the UI thread to move the highlight and apply "Hide active preview".
+- Windows routes ordinary keys to its current foreground input queue, including while a switch is pending or after a refusal. The shortcut service forwards those keys immediately.
 
 ## Persistence
 

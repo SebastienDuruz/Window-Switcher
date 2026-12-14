@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using Serilog;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Abstractions;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Models;
@@ -22,6 +23,7 @@ public sealed class GlobalWindowKeybindRuntimeService
     private readonly HashSet<KeybindModifier> _pressedModifiers = [];
     private readonly HashSet<KeybindPrimaryKey> _consumedPrimaryKeys = [];
     private KeybindFilterCatalogSnapshot _catalogSnapshot = KeybindFilterCatalogSnapshot.Empty;
+    private WindowsKeybindQueue? _windowsKeybindQueue;
     private bool _isDisposed;
 
     /// <summary>
@@ -69,18 +71,21 @@ public sealed class GlobalWindowKeybindRuntimeService
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        ThrowIfDisposed();
 
         lock (_syncRoot)
         {
+            ThrowIfDisposed();
             if (IsRunning)
                 return Task.CompletedTask;
 
             ResetStateUnsafe();
             RefreshCatalogSnapshotUnsafe();
+            _nativeHotkeySource?.SetHotkeys(_catalogSnapshot.GetCombinations());
+            if (_nativeHotkeySource is not null)
+                _windowsKeybindQueue = new WindowsKeybindQueue(ActivateTargetAsync);
+
             _globalKeyboardListener.InputFilter = this;
             IsRunning = true;
-            _nativeHotkeySource?.SetHotkeys(_catalogSnapshot.GetCombinations());
         }
 
         return Task.CompletedTask;
@@ -99,12 +104,13 @@ public sealed class GlobalWindowKeybindRuntimeService
             if (ReferenceEquals(_globalKeyboardListener.InputFilter, this))
                 _globalKeyboardListener.InputFilter = null;
 
-            _nativeHotkeySource?.SetHotkeys([]);
             ResetStateUnsafe();
             IsRunning = false;
+            Task stopQueue = _windowsKeybindQueue?.StopAsync() ?? Task.CompletedTask;
+            _windowsKeybindQueue = null;
+            _nativeHotkeySource?.SetHotkeys([]);
+            return stopQueue;
         }
-
-        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -154,10 +160,14 @@ public sealed class GlobalWindowKeybindRuntimeService
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        if (_isDisposed)
-            return;
+        lock (_syncRoot)
+        {
+            if (_isDisposed)
+                return;
 
-        _isDisposed = true;
+            _isDisposed = true;
+        }
+
         _keybindManager.BindingsChanged -= OnBindingsChanged;
         if (_nativeHotkeySource is not null)
             _nativeHotkeySource.HotkeyPressed -= OnNativeHotkeyPressed;
@@ -212,7 +222,10 @@ public sealed class GlobalWindowKeybindRuntimeService
             return KeyboardFilterDecision.Forward();
         }
 
-        _ = ActivateTargetAsync(targetId);
+        if (_windowsKeybindQueue is { } queue)
+            queue.Enqueue(targetId);
+        else
+            _ = ActivateTargetAsync(targetId, CancellationToken.None);
 
         return KeyboardFilterDecision.Consume(
             matchedCombination: combination,
@@ -220,11 +233,17 @@ public sealed class GlobalWindowKeybindRuntimeService
         );
     }
 
-    private async Task ActivateTargetAsync(string targetId)
+    private async Task ActivateTargetAsync(string targetId, CancellationToken cancellationToken)
     {
         try
         {
-            _ = await _activator.TryActivateTargetAsync(targetId).ConfigureAwait(false);
+            _ = await _activator
+                .TryActivateTargetAsync(targetId, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Stopping the Windows queue cancels any activation still awaiting confirmation.
         }
         catch (Exception exception)
         {
@@ -266,14 +285,11 @@ public sealed class GlobalWindowKeybindRuntimeService
 
     private void OnNativeHotkeyPressed(object? sender, KeyCombination combination)
     {
-        string targetId;
         lock (_syncRoot)
         {
-            if (!IsRunning || !_catalogSnapshot.TryResolveTarget(combination, out targetId))
-                return;
+            if (IsRunning && _catalogSnapshot.TryResolveTarget(combination, out string targetId))
+                _windowsKeybindQueue?.Enqueue(targetId);
         }
-
-        _ = ActivateTargetAsync(targetId);
     }
 
     private void RefreshCatalogSnapshot()
@@ -307,5 +323,57 @@ public sealed class GlobalWindowKeybindRuntimeService
     {
         if (_isDisposed)
             throw new ObjectDisposedException(nameof(GlobalWindowKeybindRuntimeService));
+    }
+
+    private sealed class WindowsKeybindQueue
+    {
+        private readonly Channel<string> _targets = Channel.CreateUnbounded<string>(
+            new UnboundedChannelOptions { SingleReader = true, SingleWriter = true }
+        );
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task _worker;
+
+        public WindowsKeybindQueue(Func<string, CancellationToken, Task> activateTarget)
+        {
+            _worker = ProcessAsync(activateTarget, _stop.Token);
+        }
+
+        public void Enqueue(string targetId)
+        {
+            _targets.Writer.TryWrite(targetId);
+        }
+
+        public async Task StopAsync()
+        {
+            using (_stop)
+            {
+                Task cancel = _stop.CancelAsync();
+                _targets.Writer.TryComplete();
+                await Task.WhenAll(cancel, _worker).ConfigureAwait(false);
+            }
+        }
+
+        private async Task ProcessAsync(
+            Func<string, CancellationToken, Task> activateTarget,
+            CancellationToken cancellationToken
+        )
+        {
+            try
+            {
+                await foreach (
+                    string targetId in _targets
+                        .Reader.ReadAllAsync(cancellationToken)
+                        .ConfigureAwait(false)
+                )
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    await activateTarget(targetId, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Requests still in the queue are discarded when the runtime stops.
+            }
+        }
     }
 }

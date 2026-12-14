@@ -67,12 +67,12 @@ A new backend **must** choose a format that cannot collide with these (the compo
 
 ### Windows — `WindowsWinAccessor`
 
-`Lib/WindowAccess/Accessors/WindowsWinAccessor.cs` (internal, `[SupportedOSPlatform("windows")]`). Native calls in `Lib/Interop/User32Functions.cs` and `Kernel32Functions.cs`. Every operation runs on `Task.Run`.
+`Lib/WindowAccess/Accessors/WindowsWinAccessor.cs` (internal, `[SupportedOSPlatform("windows")]`). Native calls are declared in `Lib/Interop/User32Functions.cs` and `Kernel32Functions.cs`. Enumeration, renaming and activation from a preview run through `Task.Run`. Global shortcuts call the activation path from their single-reader worker.
 
 - **Enumeration:** `EnumWindows`; eligible when visible, unowned (`GetWindow(GW_OWNER)==0`) and with a non-empty title. Skips titles equal to `StaticData.AppName`, PID 0 and the own PID. Titles are trimmed. `EnumWindows` failure returns `null`.
 - **Process names:** `ProcessNameCache` (5 s TTL, cleared above 512 entries, failures cached as `""`) over `WindowsProcessNameReader.Read` (`QueryFullProcessImageNameW`, fallback `Process.GetProcessById` on access denied).
 - **Active window:** `GetForegroundWindow` then `GetAncestor(GA_ROOTOWNER)` so an owned dialog maps to its owner.
-- **Activation** (`BringWindowToFront`): `SetForegroundWindow` → if refused **and the foreground has not moved since the call started**, an empty `SendInput` mouse event releases the foreground lock, then retry → `ShowWindowAsync(SW_RESTORE)` if minimized. Returns whether the window (or an owned dialog) is foreground. A keybind received as `WM_HOTKEY` or a click on a preview already grants the foreground right, so the plain call is enough; the retry covers keybinds handled by the keyboard hook. The guard keeps a refused activation from taking the foreground back from a newer one. `AttachThreadInput` is not used (it can block on a busy client thread), and the restore is asynchronous for the same reason.
+- **Activation** (`WindowsForegroundActivation.TryActivateAsync`): validate the handle and call `SetForegroundWindow`. After an explicit refusal, an empty `SendInput` mouse event can enable one retry if the foreground has stayed the same. An accepted request can restore a minimized target with `ShowWindowAsync(SW_RESTORE)`. Observe the foreground for up to 200 ms using asynchronous delays. The target or an owned dialog confirms success. A newer activation supersedes an outstanding confirmation. Refused requests and confirmation timeouts return `false`, with separate log messages. The timeout concerns confirmation and does not reverse an accepted Win32 request.
 - **Rename:** `SetWindowText`.
 
 ### Linux X11 / XWayland — `X11EwmhWindowAccessor` + `X11EwmhClient`
@@ -207,5 +207,5 @@ Touch `WindowListViewModel.ApplyWindowsWithFilters`, `ConfigFileWindowFilterSett
 
 ## Tests
 
-`src/WindowSwitcher.Tests/Platform/`: `WinAccessorBaseTests`, `WindowsWinAccessorTests`, `X11EwmhWindowAccessorTests`, `KWinWaylandWindowAccessorTests`, `CompositeWinAccessorTests`, `RuntimeWinAccessorFactoryTests`, `LinuxSessionDetectorTests`, `ProcessNameCacheTests`.
+`src/WindowSwitcher.Tests/Platform/`: `WinAccessorBaseTests`, `WindowsWinAccessorTests`, `WindowsForegroundActivationTests`, `X11EwmhWindowAccessorTests`, `KWinWaylandWindowAccessorTests`, `CompositeWinAccessorTests`, `RuntimeWinAccessorFactoryTests`, `LinuxSessionDetectorTests`, `ProcessNameCacheTests`.
 `src/WindowSwitcher.Tests/Windows/`: `WindowListViewModelTests`, `MainWindowViewModelTests`, `RenameViewModelTests`, `PrefixListServiceTests`, `PrefixListViewModelTests`.

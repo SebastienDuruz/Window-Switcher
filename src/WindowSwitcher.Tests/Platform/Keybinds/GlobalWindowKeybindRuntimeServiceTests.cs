@@ -352,6 +352,7 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
         );
 
         Assert.Equal(KeyboardEventRouting.Consume, f1Down.Routing);
+        await activator.FirstActivation.WaitAsync(TestContext.Current.CancellationToken);
         Assert.Equal(new[] { "builtin:next-client" }, activator.ActivatedTargetIds);
     }
 
@@ -369,10 +370,53 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
         await sut.StartAsync();
         listener.RaiseHotkey(f1);
         listener.RaiseHotkey(new KeyCombination { Key = KeybindPrimaryKey.F2 });
+        await activator.FirstActivation.WaitAsync(TestContext.Current.CancellationToken);
         await sut.StopAsync();
         listener.RaiseHotkey(f1);
 
         Assert.Equal(new[] { "builtin:previous-client" }, activator.ActivatedTargetIds);
+    }
+
+    [Fact]
+    public async Task WindowsShortcuts_ProcessNativeAndHookRequestsInArrivalOrder()
+    {
+        const string nativeTarget = "builtin:next-client";
+        const string hookTarget = "builtin:previous-client";
+        var listener = new FakeNativeHotkeyListener();
+        var manager = new FakeWindowKeybindManager();
+        var native = new KeyCombination { Key = KeybindPrimaryKey.F1 };
+        var hook = new KeyCombination { Key = KeybindPrimaryKey.F2 };
+        manager.SetBindings((nativeTarget, native), (hookTarget, hook));
+        var releaseFirst = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var secondActivated = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+        var activator = new FakeWindowKeybindActivator
+        {
+            BeforeCompletion = (target, token) =>
+                target == nativeTarget ? releaseFirst.Task.WaitAsync(token) : Task.CompletedTask,
+        };
+        activator.WindowActivated += (_, target) =>
+        {
+            if (target == hookTarget)
+                secondActivated.TrySetResult();
+        };
+        await using var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
+        await sut.StartAsync();
+
+        listener.RaiseHotkey(native);
+        await activator.FirstActivation.WaitAsync(TestContext.Current.CancellationToken);
+        var hookDecision = sut.ProcessEvent(CreateWindowsEvent("VK_71", GlobalKeyState.Down));
+        var ordinaryKey = sut.ProcessEvent(CreateWindowsEvent("VK_41", GlobalKeyState.Down));
+
+        Assert.Equal(KeyboardEventRouting.Consume, hookDecision.Routing);
+        Assert.Equal(KeyboardEventRouting.Forward, ordinaryKey.Routing);
+        Assert.False(secondActivated.Task.IsCompleted);
+        releaseFirst.SetResult();
+        await secondActivated.Task.WaitAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(new[] { nativeTarget, hookTarget }, activator.ActivatedTargetIds);
     }
 
     [Fact]
@@ -534,18 +578,27 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
 
     private sealed class FakeWindowKeybindActivator : IWindowKeybindActivator
     {
+        private readonly TaskCompletionSource _firstActivation = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
+
         public event EventHandler<string>? WindowActivated;
 
         public List<string> ActivatedTargetIds { get; } = [];
+        public Task FirstActivation => _firstActivation.Task;
+        public Func<string, CancellationToken, Task>? BeforeCompletion { get; init; }
 
-        public Task<bool> TryActivateTargetAsync(
+        public async Task<bool> TryActivateTargetAsync(
             string targetId,
             CancellationToken cancellationToken = default
         )
         {
             ActivatedTargetIds.Add(targetId);
+            _firstActivation.TrySetResult();
+            if (BeforeCompletion is { } beforeCompletion)
+                await beforeCompletion(targetId, cancellationToken);
             WindowActivated?.Invoke(this, targetId);
-            return Task.FromResult(true);
+            return true;
         }
 
         public void NotifyWindowActivated(string windowId) { }

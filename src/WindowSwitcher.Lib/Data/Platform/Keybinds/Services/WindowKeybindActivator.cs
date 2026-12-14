@@ -51,7 +51,7 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
 
     /// <inheritdoc />
     /// <remarks>
-    /// Activations run one after the other, in the order they were requested.
+    /// Activations run one at a time. The Windows runtime queues shortcuts in delivery order.
     /// </remarks>
     public async Task<bool> TryActivateTargetAsync(
         string targetId,
@@ -123,7 +123,7 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
 
         if (
             !await _accessor
-                .TryActivateWindowAsync(matchingWindow.WindowId, cancellationToken)
+                .TryActivateWindowFromKeybindAsync(matchingWindow.WindowId, cancellationToken)
                 .ConfigureAwait(false)
         )
             return false;
@@ -190,7 +190,7 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
 
         if (
             !await _accessor
-                .TryActivateWindowAsync(target.WindowId, cancellationToken)
+                .TryActivateWindowFromKeybindAsync(target.WindowId, cancellationToken)
                 .ConfigureAwait(false)
         )
             return false;
@@ -223,7 +223,7 @@ public sealed class WindowKeybindActivator : IWindowKeybindActivator
 
         if (
             !await _accessor
-                .TryActivateWindowAsync(matchingWindow.WindowId, cancellationToken)
+                .TryActivateWindowFromKeybindAsync(matchingWindow.WindowId, cancellationToken)
                 .ConfigureAwait(false)
         )
             return false;

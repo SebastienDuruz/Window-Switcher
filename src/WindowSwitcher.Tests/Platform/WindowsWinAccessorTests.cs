@@ -69,11 +69,12 @@ public sealed class WindowsWinAccessorTests
 
         bool activated = await sut.TryActivateWindowAsync(window.WindowId);
 
-        // Windows may still refuse the foreground on a locked-down session; whatever happens, the
-        // result must match the real foreground so callers never track a window without focus.
-        Assert.Equal(activated, User32Functions.GetForegroundWindow() == windowHandle);
+        // Windows may refuse the request or finish it after our confirmation deadline.
         if (activated)
+        {
+            Assert.Equal(windowHandle, User32Functions.GetForegroundWindow());
             Assert.Equal(window.WindowId, await sut.TryGetActiveWindowIdAsync());
+        }
     }
 
     [Fact]
