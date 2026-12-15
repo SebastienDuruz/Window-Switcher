@@ -8,7 +8,9 @@ the SVG as an image. The mock-up stays the single source: run this script again 
 changing it.
 
 Heights are measured in a headless Chromium-based browser (Chromium, Chrome, Brave or
-Edge), so each image fits its content. Set MOCKUP_BROWSER to choose the browser binary.
+Edge), so each image fits its content. The page writes the heights into its title, read
+through the DevTools HTTP endpoint; the browser is then stopped, so a browser that never
+exits on its own (Brave with --dump-dom) does not block the export. Set MOCKUP_BROWSER to choose the browser binary.
 Without a usable headless browser, measure by hand: write the measure page with
 --measure-page, open it in any browser, save the JSON it shows, then pass it with --heights.
 
@@ -22,13 +24,17 @@ from __future__ import annotations
 
 import argparse
 import base64
+import html
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -215,42 +221,90 @@ body {{ margin: 0; background: none; }} .export-root {{ margin-bottom: 40px; }}<
   }}
   roots.forEach(root => root.style.display = 'block');
   document.getElementById('heights').textContent = 'HEIGHTS:' + JSON.stringify(heights);
+  document.title = 'HEIGHTS:' + JSON.stringify(heights);
 </script></body></html>"""
     return page
 
 
+MEASURE_TIMEOUT_SECONDS = 60
+DEVTOOLS_PORT = re.compile(r"DevTools listening on ws://[^:]+:(\d+)/")
+
+
+def read_measured_title(port: int) -> str | None:
+    """Returns the measured heights from the page title, or None while they are not ready."""
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/json/list", timeout=2) as response:
+            targets = json.load(response)
+    except (OSError, ValueError):
+        return None
+    for target in targets:
+        title = html.unescape(target.get("title", ""))
+        if title.startswith("HEIGHTS:"):
+            return title
+    return None
+
+
+def stop_browser(process: subprocess.Popen[bytes]) -> None:
+    """Stops the browser and its helper processes, forcefully if it does not exit."""
+    for stop_signal in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(process.pid, stop_signal)
+        except ProcessLookupError:
+            return
+        try:
+            process.wait(timeout=10)
+            return
+        except subprocess.TimeoutExpired:
+            continue
+
+
 def measure_heights(browser: str, page: str) -> dict[str, int]:
     """Opens the measure page in a headless browser and returns the measured heights."""
-    with tempfile.TemporaryDirectory() as work_dir:
+    # Browser helper processes can still write to the profile while it is removed.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as work_dir:
         page_path = Path(work_dir) / "measure.html"
         page_path.write_text(page, encoding="utf-8")
-        try:
-            result = subprocess.run(
+        log_path = Path(work_dir) / "browser.log"
+        with log_path.open("w", encoding="utf-8") as log:
+            process = subprocess.Popen(
                 [
                     browser,
                     "--headless=new",
                     "--disable-gpu",
                     "--no-first-run",
+                    "--disable-component-update",
+                    "--disable-extensions",
+                    "--remote-debugging-port=0",
                     f"--user-data-dir={Path(work_dir) / 'profile'}",
-                    "--virtual-time-budget=3000",
-                    "--dump-dom",
                     page_path.as_uri(),
                 ],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                check=False,
+                stdout=subprocess.DEVNULL,
+                stderr=log,
+                # Own process group, so the browser and its helpers are stopped together.
+                start_new_session=True,
             )
-        except subprocess.TimeoutExpired:
-            fail(
-                f"{browser} did not answer within 120 s; measure by hand with "
-                "--measure-page and --heights (see the script header)"
-            )
+            title = None
+            try:
+                deadline = time.monotonic() + MEASURE_TIMEOUT_SECONDS
+                while title is None and time.monotonic() < deadline:
+                    if process.poll() is not None:
+                        break
+                    port = DEVTOOLS_PORT.search(log_path.read_text(encoding="utf-8"))
+                    if port:
+                        title = read_measured_title(int(port.group(1)))
+                    if title is None:
+                        time.sleep(0.25)
+            finally:
+                stop_browser(process)
+            browser_log = log_path.read_text(encoding="utf-8").strip()
 
-    match = re.search(r"HEIGHTS:(\{.*?\})", result.stdout)
-    if not match:
-        fail(f"could not measure the images with {browser}:\n{result.stderr.strip()}")
-    return json.loads(match.group(1))
+    if title is None:
+        fail(
+            f"could not measure the images with {browser} within "
+            f"{MEASURE_TIMEOUT_SECONDS} s; measure by hand with --measure-page and "
+            f"--heights (see the script header)\n{browser_log}"
+        )
+    return json.loads(title[len("HEIGHTS:") :])
 
 
 def write_svg(export: Export, css: str, content: str, height: int) -> Path:
