@@ -8,6 +8,8 @@ using System.Xml.Linq;
 /// </summary>
 sealed class Build
 {
+    private const string AppStreamId = "io.github.SebastienDuruz.WindowSwitcher";
+
     private const string AppImageUpdateInformation =
         "gh-releases-zsync|SebastienDuruz|Window-Switcher|latest|WindowSwitcher-*-x86_64.AppImage.zsync";
 
@@ -246,16 +248,21 @@ sealed class Build
         File.Copy(appDirIcon, Path.Combine(appDir, ".DirIcon"), overwrite: true);
         File.Copy(appDirIcon, Path.Combine(appDirIcons, "windowswitcher.png"), overwrite: true);
 
-        var desktopSource = Path.Combine(LinuxPackagingDirectory, "windowswitcher.desktop");
-        File.Copy(desktopSource, Path.Combine(appDir, "windowswitcher.desktop"), overwrite: true);
-        File.Copy(desktopSource, Path.Combine(appDirApplications, "windowswitcher.desktop"), overwrite: true);
+        // appimagetool only finds the AppStream file at usr/share/metainfo/<desktop file name>.appdata.xml,
+        // so both files are named after the AppStream component id.
+        var desktopFileName = $"{AppStreamId}.desktop";
+        var appDataFileName = $"{AppStreamId}.appdata.xml";
+        var desktopSource = Path.Combine(LinuxPackagingDirectory, desktopFileName);
+        File.Copy(desktopSource, Path.Combine(appDir, desktopFileName), overwrite: true);
+        File.Copy(desktopSource, Path.Combine(appDirApplications, desktopFileName), overwrite: true);
         File.Copy(
-            Path.Combine(LinuxPackagingDirectory, "io.github.SebastienDuruz.WindowSwitcher.metainfo.xml"),
-            Path.Combine(appDirMetainfo, "io.github.SebastienDuruz.WindowSwitcher.metainfo.xml"),
+            Path.Combine(LinuxPackagingDirectory, appDataFileName),
+            Path.Combine(appDirMetainfo, appDataFileName),
             overwrite: true);
         File.Copy(Path.Combine(LinuxPackagingDirectory, "AppRun"), Path.Combine(appDir, "AppRun"), overwrite: true);
 
         MakeExecutable(Path.Combine(appDir, "AppRun"));
+        NormalizeAppDirPermissions(appDir);
 
         var appImageTool = await ResolveAppImageToolAsync();
         var outputFileName = $"WindowSwitcher-{EffectiveVersion}-{ToAppImageArchitecture(options.LinuxRuntime)}.AppImage";
@@ -582,6 +589,29 @@ sealed class Build
 
         const UnixFileMode ExecuteBits = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
         File.SetUnixFileMode(filePath, File.GetUnixFileMode(filePath) | ExecuteBits);
+    }
+
+    /// <summary>
+    /// Gives every user read access to the AppDir, and execute access to directories and to files
+    /// that are executable for their owner (equivalent of <c>chmod -R a+rX</c>). Files copied from the
+    /// NuGet cache keep its 0744 mode, which appimagetool reports because other users could not run them.
+    /// </summary>
+    static void NormalizeAppDirPermissions(string appDir)
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        const UnixFileMode ReadBits = UnixFileMode.UserRead | UnixFileMode.GroupRead | UnixFileMode.OtherRead;
+        const UnixFileMode ExecuteBits = UnixFileMode.UserExecute | UnixFileMode.GroupExecute | UnixFileMode.OtherExecute;
+
+        File.SetUnixFileMode(appDir, File.GetUnixFileMode(appDir) | ReadBits | ExecuteBits);
+        foreach (var path in Directory.EnumerateFileSystemEntries(appDir, "*", SearchOption.AllDirectories))
+        {
+            var mode = File.GetUnixFileMode(path);
+            var isDirectory = Directory.Exists(path);
+            var addExecute = isDirectory || (mode & ExecuteBits) != 0;
+            File.SetUnixFileMode(path, mode | ReadBits | (addExecute ? ExecuteBits : UnixFileMode.None));
+        }
     }
 
     /// <summary>
