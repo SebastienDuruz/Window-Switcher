@@ -43,9 +43,9 @@ The library is copied to the output and publish folders. `ValidateLinuxRuntimeId
 | `BuildOptions.cs` | Command-line options (`--target`, `--configuration`, `--version`, `--self-contained`, `--enable-sentry-telemetry`, `--distribution-channel`, `--package-kind`, runtimes, output folders, tool paths). |
 | `BuildFailedException.cs` | Fails the build with a message. |
 | `assets/installer/WindowSwitcher.nsi` | NSIS installer script. |
-| `assets/packaging/linux/` | `AppRun`, `.desktop` file, AppStream metainfo. |
+| `assets/packaging/linux/` | `AppRun`, `io.github.SebastienDuruz.WindowSwitcher.desktop`, `io.github.SebastienDuruz.WindowSwitcher.appdata.xml` (AppStream metadata). Both files carry the AppStream component id because appimagetool only finds the metadata at `usr/share/metainfo/<desktop file name>.appdata.xml`; when `appstreamcli` is installed, appimagetool also validates it. |
 
-Target chain: `ValidateParameters` → `Restore` → `Compile` → `PublishWindows` → `Installer`; `PublishLinux` (Linux host, checks the ELF binary and the `.so`) → `AppImage` (appimagetool, zsync update information `gh-releases-zsync|SebastienDuruz|Window-Switcher|latest|WindowSwitcher-*-x86_64.AppImage.zsync`). `Artifacts` (default) builds everything the host supports. `PublishWindows` asserts the PipeWire `.so` is absent. Outputs go to `build/artifacts/{publish,installer,appimage,tools}`.
+Target chain: `ValidateParameters` → `Restore` → `Compile` → `PublishWindows` → `Installer`; `PublishLinux` (Linux host, checks the ELF binary and the `.so`) → `AppImage` (gives every user read access to the AppDir and execute access to its directories and executable files, like `chmod -R a+rX`, then runs appimagetool with zsync update information `gh-releases-zsync|SebastienDuruz|Window-Switcher|latest|WindowSwitcher-*-x86_64.AppImage.zsync`). `Artifacts` (default) builds everything the host supports. `PublishWindows` asserts the PipeWire `.so` is absent. Outputs go to `build/artifacts/{publish,installer,appimage,tools}`.
 
 ## Formatting and tools
 

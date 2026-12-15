@@ -11,7 +11,8 @@
     <url type="homepage">https://github.com/SebastienDuruz/Window-Switcher</url>
     <url type="bugtracker">https://github.com/SebastienDuruz/Window-Switcher/issues</url>
     <url type="vcs-browser">https://github.com/SebastienDuruz/Window-Switcher</url>
-    <launchable type="desktop-id">windowswitcher.desktop</launchable>
+    <launchable type="desktop-id">io.github.SebastienDuruz.WindowSwitcher.desktop</launchable>
+    <content_rating type="oars-1.1" />
     <provides>
         <binary>WindowSwitcher</binary>
     </provides>
