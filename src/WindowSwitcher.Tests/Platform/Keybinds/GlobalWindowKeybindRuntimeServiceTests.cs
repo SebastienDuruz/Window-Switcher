@@ -261,10 +261,69 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
         Assert.Equal("builtin:previous-client", f1Down.MatchedTargetId);
     }
 
+    [Theory]
+    [InlineData(KeybindPrimaryKey.Enter, true)]
+    [InlineData(KeybindPrimaryKey.NumPadEnter, false)]
+    public async Task ProcessEvent_TriggersEnterShortcut_FromEitherEnterKey(
+        KeybindPrimaryKey boundKey,
+        bool pressKeypadEnter
+    )
+    {
+        var listener = new FakeGlobalKeyboardListener();
+        var manager = new FakeWindowKeybindManager();
+        manager.SetBindings(
+            ("builtin:next-client", new KeyCombination { Ctrl = true, Key = boundKey })
+        );
+        var activator = new FakeWindowKeybindActivator();
+        await using var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
+        await sut.StartAsync();
+
+        sut.ProcessEvent(CreateWindowsEvent("VK_11", GlobalKeyState.Down));
+        KeyboardFilterDecision enterDown = sut.ProcessEvent(
+            CreateWindowsEvent("VK_0D", GlobalKeyState.Down, isExtended: pressKeypadEnter)
+        );
+        KeyboardFilterDecision enterUp = sut.ProcessEvent(
+            CreateWindowsEvent("VK_0D", GlobalKeyState.Up, isExtended: pressKeypadEnter)
+        );
+
+        Assert.Equal(KeyboardEventRouting.Consume, enterDown.Routing);
+        Assert.Equal("builtin:next-client", enterDown.MatchedTargetId);
+        Assert.Equal(KeyboardEventRouting.Consume, enterUp.Routing);
+        Assert.Equal(new[] { "builtin:next-client" }, activator.ActivatedTargetIds);
+    }
+
+    [Fact]
+    public async Task ProcessEvent_PrefersTheExactEnterKey_WhenBothEnterKeysAreBound()
+    {
+        var listener = new FakeGlobalKeyboardListener();
+        var manager = new FakeWindowKeybindManager();
+        manager.SetBindings(
+            (
+                "builtin:next-client",
+                new KeyCombination { Ctrl = true, Key = KeybindPrimaryKey.Enter }
+            ),
+            (
+                "builtin:previous-client",
+                new KeyCombination { Ctrl = true, Key = KeybindPrimaryKey.NumPadEnter }
+            )
+        );
+        var activator = new FakeWindowKeybindActivator();
+        await using var sut = new GlobalWindowKeybindRuntimeService(listener, manager, activator);
+        await sut.StartAsync();
+
+        sut.ProcessEvent(CreateWindowsEvent("VK_11", GlobalKeyState.Down));
+        KeyboardFilterDecision keypadEnterDown = sut.ProcessEvent(
+            CreateWindowsEvent("VK_0D", GlobalKeyState.Down, isExtended: true)
+        );
+
+        Assert.Equal("builtin:previous-client", keypadEnterDown.MatchedTargetId);
+    }
+
     private static GlobalKeyEventArgs CreateWindowsEvent(
         string keyCode,
         GlobalKeyState state,
-        bool isRepeat = false
+        bool isRepeat = false,
+        bool isExtended = false
     )
     {
         return new GlobalKeyEventArgs
@@ -273,6 +332,7 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
             KeyCode = keyCode,
             State = state,
             IsRepeat = isRepeat,
+            IsExtendedKey = isExtended,
         };
     }
 

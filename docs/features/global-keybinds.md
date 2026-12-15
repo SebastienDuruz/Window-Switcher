@@ -41,6 +41,7 @@ flowchart LR
 - Not running or unresolvable key → **Forward**.
 - **Modifiers (Ctrl, Alt, Shift, Meta) are always forwarded** and tracked in `_pressedModifiers`, so the system never sees them stuck. Consequence: the desktop may still react to a standalone Alt or Meta tap.
 - Primary key down → build `KeyCombination` from the pressed modifiers; no match → Forward.
+  - `KeybindFilterCatalogSnapshot.TryResolveTarget` treats both Enter keys alike: an exact binding wins, otherwise `Enter` falls back to `NumPadEnter` and the reverse. Windows captures keypad Enter as `Enter`, while Linux and older Windows captures store `NumPadEnter`.
   - For a registered Windows hotkey, **Forward** the press and release. Activation comes from `WM_HOTKEY` and Windows needs the release so the next press can trigger it with `MOD_NOREPEAT`.
   - Otherwise enqueue the target on Windows or start `ActivateTargetAsync` on Linux. **Consume** the press and release.
 - The initial match determines release routing even if the user releases a modifier first. Autorepeat is consumed for either kind of matched shortcut. Unmatched keys are forwarded.
@@ -120,7 +121,7 @@ String format (`KeyCombinationParser`): tokens joined by `+`, canonical order `C
 1. One row per target (`RefreshTargets` when the page is shown; client rows come from the main list's current windows).
 2. "+" → `BeginCapture` (one row at a time).
 3. `SettingsWindow.WindowKeyDown` forwards keys only on the Keybinds page → `AvaloniaKeybindCaptureMapper.Create` with `CurrentPlatformKeySource` (modifier-only keys rejected) → `TryCaptureKey`. The key source follows what the listener matches (see [Keyboard layouts](#keyboard-layouts)):
-   - Windows (`LogicalKey`): only Avalonia `Key`, which comes from the layout's virtual key code. No fallback, because a position or symbol can name the virtual key code of another key on a non-US layout. Both Enter keys are captured as `Enter`.
+   - Windows (`LogicalKey`): only Avalonia `Key`, which comes from the layout's virtual key code. No fallback, because a position or symbol can name the virtual key code of another key on a non-US layout. Both Enter keys are captured as `Enter`, and either one triggers it.
    - Linux and others (`PhysicalKey`): `PhysicalKey` first, then `Key`, then `KeySymbol`.
 4. Save → `WindowKeybindManager.AddShortcut`; errors (duplicate, conflict) are shown in the status line and capture stays open.
 5. ✕ on a chip → `RemoveShortcut`.
