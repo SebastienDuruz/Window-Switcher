@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
+using WindowSwitcher.Lib.Data.Platform.Keybinds.Abstractions;
 using WindowSwitcher.ViewModels;
 using WindowSwitcher.Windows.Keybinds;
 using WindowSwitcher.Windows.Services;
@@ -18,12 +19,14 @@ public partial class SettingsWindow : Window
     private readonly UtilityWindowService _windowLifecycle = new();
     private readonly SettingsWindowViewModel _viewModel;
     private readonly KeybindSettingsViewModel _keybinds;
+    private readonly IKeyboardLayout _keyboardLayout;
     private readonly AppInfoViewModel _about;
 
     internal SettingsWindow(
         SettingsViewModel settings,
         FiltersViewModel filters,
         KeybindSettingsViewModel keybinds,
+        IKeyboardLayout keyboardLayout,
         AppInfoViewModel about,
         SettingsResetActions resetActions
     )
@@ -31,12 +34,14 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(filters);
         ArgumentNullException.ThrowIfNull(keybinds);
+        ArgumentNullException.ThrowIfNull(keyboardLayout);
         ArgumentNullException.ThrowIfNull(about);
         ArgumentNullException.ThrowIfNull(resetActions);
 
         InitializeComponent();
 
         _keybinds = keybinds;
+        _keyboardLayout = keyboardLayout;
         _about = about;
         _viewModel = new SettingsWindowViewModel(
             settings,
@@ -125,9 +130,8 @@ public partial class SettingsWindow : Window
         KeybindCaptureResult captureResult = AvaloniaKeybindCaptureMapper.Create(
             e.Key,
             e.PhysicalKey,
-            e.KeySymbol,
             e.KeyModifiers,
-            AvaloniaKeybindCaptureMapper.CurrentPlatformKeySource
+            _keyboardLayout
         );
         if (_keybinds.TryCaptureKey(captureResult))
             e.Handled = true;

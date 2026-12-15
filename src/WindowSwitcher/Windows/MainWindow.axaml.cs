@@ -246,6 +246,7 @@ public partial class MainWindow : Window, IFloatingWindowHost
             settings,
             Filters,
             keybinds,
+            AppServiceProvider.GetRequiredService<IKeyboardLayout>(),
             about,
             new SettingsResetActions(
                 ResetPreviewLayout,

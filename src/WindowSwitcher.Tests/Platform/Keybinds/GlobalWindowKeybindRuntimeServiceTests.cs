@@ -319,6 +319,60 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
         Assert.Equal("builtin:previous-client", keypadEnterDown.MatchedTargetId);
     }
 
+    [Fact]
+    public async Task ProcessEvent_NamesLinuxPositionsThroughTheKeyboardLayout()
+    {
+        var listener = new FakeGlobalKeyboardListener();
+        var manager = new FakeWindowKeybindManager();
+        manager.SetBindings(
+            ("builtin:next-client", new KeyCombination { Key = KeybindPrimaryKey.Y })
+        );
+        var activator = new FakeWindowKeybindActivator();
+        await using var sut = new GlobalWindowKeybindRuntimeService(
+            listener,
+            manager,
+            activator,
+            new QwertzKeyboardLayout()
+        );
+        await sut.StartAsync();
+
+        // On QWERTZ, evdev reports the key labelled Y as KEY_Z (its US position).
+        KeyboardFilterDecision labelledY = sut.ProcessEvent(
+            CreateLinuxEvent("Z", GlobalKeyState.Down)
+        );
+        KeyboardFilterDecision labelledZ = sut.ProcessEvent(
+            CreateLinuxEvent("Y", GlobalKeyState.Down)
+        );
+
+        Assert.Equal(KeyboardEventRouting.Consume, labelledY.Routing);
+        Assert.Equal("builtin:next-client", labelledY.MatchedTargetId);
+        Assert.Equal(KeyboardEventRouting.Forward, labelledZ.Routing);
+    }
+
+    private static GlobalKeyEventArgs CreateLinuxEvent(string keyName, GlobalKeyState state)
+    {
+        return new GlobalKeyEventArgs
+        {
+            Platform = "Linux",
+            KeyCode = $"KEY_{keyName}",
+            KeyName = keyName,
+            State = state,
+        };
+    }
+
+    private sealed class QwertzKeyboardLayout : IKeyboardLayout
+    {
+        public KeybindPrimaryKey Resolve(KeyboardPosition position)
+        {
+            return position.UsLayoutKey switch
+            {
+                KeybindPrimaryKey.Y => KeybindPrimaryKey.Z,
+                KeybindPrimaryKey.Z => KeybindPrimaryKey.Y,
+                KeybindPrimaryKey other => other,
+            };
+        }
+    }
+
     private static GlobalKeyEventArgs CreateWindowsEvent(
         string keyCode,
         GlobalKeyState state,

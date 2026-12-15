@@ -37,8 +37,7 @@ internal sealed class KeybindFilterCatalogSnapshot
 
     /// <summary>
     /// Finds the target of a pressed combination. Both Enter keys trigger a shortcut bound to
-    /// either of them: Windows captures keypad Enter as Enter, while older captures and Linux
-    /// store <see cref="KeybindPrimaryKey.NumPadEnter"/>. An exact binding wins.
+    /// either of them, whichever Enter key was stored. An exact binding wins.
     /// </summary>
     public bool TryResolveTarget(KeyCombination combination, out string targetId)
     {

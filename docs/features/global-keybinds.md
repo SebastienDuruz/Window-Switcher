@@ -31,6 +31,7 @@ flowchart LR
 | `WindowKeybindActivator` | `K/Services/` | Executes a target; cycle order; tracks the last activated client; `WindowActivated`. |
 | `KeyCombination`, `KeybindPrimaryKey`, `KeyCombinationParser` | `K/Models/`, `K/Utilities/` | Shortcut model and string format. |
 | `KeybindCatalogBuilder`, `KeybindCatalog`, `KeybindFilterCatalogSnapshot` | `K/Utilities/`, `K/Models/`, `K/Runtime/` | Normalized lookup tables. |
+| `IKeyboardLayout`, `KeyboardPosition`, `RuntimeKeyboardLayoutFactory` | `K/Abstractions/`, `K/Models/`, `K/Factories/` | Names a physical key position after the active layout (see [Keyboard layouts](#keyboard-layouts)). One shared singleton. |
 
 ## Startup order
 
@@ -40,8 +41,9 @@ flowchart LR
 
 - Not running or unresolvable key → **Forward**.
 - **Modifiers (Ctrl, Alt, Shift, Meta) are always forwarded** and tracked in `_pressedModifiers`, so the system never sees them stuck. Consequence: the desktop may still react to a standalone Alt or Meta tap.
+- Key resolution (`GlobalKeyEventKeyResolver.TryResolve` with the shared `IKeyboardLayout`): a Linux event carries an evdev position, which the layout names; a Windows event carries a virtual key code, which Windows already derived from the foreground layout.
 - Primary key down → build `KeyCombination` from the pressed modifiers; no match → Forward.
-  - `KeybindFilterCatalogSnapshot.TryResolveTarget` treats both Enter keys alike: an exact binding wins, otherwise `Enter` falls back to `NumPadEnter` and the reverse. Windows captures keypad Enter as `Enter`, while Linux and older Windows captures store `NumPadEnter`.
+  - `KeybindFilterCatalogSnapshot.TryResolveTarget` treats both Enter keys alike: an exact binding wins, otherwise `Enter` falls back to `NumPadEnter` and the reverse, so either Enter key triggers a shortcut stored with the other one.
   - For a registered Windows hotkey, **Forward** the press and release. Activation comes from `WM_HOTKEY` and Windows needs the release so the next press can trigger it with `MOD_NOREPEAT`.
   - Otherwise enqueue the target on Windows or start `ActivateTargetAsync` on Linux. **Consume** the press and release.
 - The initial match determines release routing even if the user releases a modifier first. Autorepeat is consumed for either kind of matched shortcut. Unmatched keys are forwarded.
@@ -120,23 +122,37 @@ String format (`KeyCombinationParser`): tokens joined by `+`, canonical order `C
 
 1. One row per target (`RefreshTargets` when the page is shown; client rows come from the main list's current windows).
 2. "+" → `BeginCapture` (one row at a time).
-3. `SettingsWindow.WindowKeyDown` forwards keys only on the Keybinds page → `AvaloniaKeybindCaptureMapper.Create` with `CurrentPlatformKeySource` (modifier-only keys rejected) → `TryCaptureKey`. The key source follows what the listener matches (see [Keyboard layouts](#keyboard-layouts)):
-   - Windows (`LogicalKey`): only Avalonia `Key`, which comes from the layout's virtual key code. No fallback, because a position or symbol can name the virtual key code of another key on a non-US layout. Both Enter keys are captured as `Enter`, and either one triggers it.
-   - Linux and others (`PhysicalKey`): `PhysicalKey` first, then `Key`, then `KeySymbol`.
+3. `SettingsWindow.WindowKeyDown` forwards keys only on the Keybinds page → `AvaloniaKeybindCaptureMapper.Create` with the shared `IKeyboardLayout` (modifier-only keys rejected) → `TryCaptureKey`. The Avalonia `PhysicalKey` gives the position, which the layout names exactly as the listener does (see [Keyboard layouts](#keyboard-layouts)); a position the layout cannot name is rejected as unsupported. Only without a position (virtual input) does capture fall back to Avalonia `Key`, which already follows the layout.
 4. Save → `WindowKeybindManager.AddShortcut`; errors (duplicate, conflict) are shown in the status line and capture stays open.
 5. ✕ on a chip → `RemoveShortcut`.
 6. Banner from `IGlobalKeyboardStartupStatusService`: Linux input access denied (with `sudo usermod -aG input "$USER"`) or generic failure.
 
 ### Keyboard layouts
 
-Capture and listener must name keys the same way, or a shortcut fires on another key than the one pressed during capture.
+A shortcut is the key that carries its name on the user's layout, on both platforms: `Y` is the key labelled Y on a QWERTZ keyboard, and switching layout moves the shortcut with the label. Capture and listeners name keys through the same `IKeyboardLayout` (`K/Abstractions/`), so a shortcut always fires on the key pressed during capture.
 
-| Platform | Listener matches | Captured from | Shortcut `Y` on a QWERTZ keyboard |
-| --- | --- | --- | --- |
-| Windows | Virtual key code, which follows the active layout (`RegisterHotKey` and the hook) | `Key` | The key labelled Y |
-| Linux | evdev code, which is a position named after the US layout | `PhysicalKey` | The key labelled Z (US Y position); pressing the key labelled Y is captured and shown as `Z` |
+- `KeyboardPosition` is a physical position, named after the key that the US layout puts there. Avalonia `PhysicalKey` and evdev codes are positions.
+- Only the alphanumeric block depends on the layout: letters, the digit row and punctuation, listed with their set-1 scan code in `K/Layouts/KeyboardLayoutPositions` (evdev codes are equal to these scan codes for this block). Every other position keeps its name.
+- `RuntimeKeyboardLayoutFactory.Create()` (DI singleton) picks the implementation:
 
-On Windows a shortcut follows the layout: switching layout moves it with the label. On Linux it stays on the same position, and the settings show the US name of that position.
+| Platform | Implementation | Source |
+| --- | --- | --- |
+| Windows | `WindowsKeyboardLayout` | `MapVirtualKeyEx` with the calling thread's layout. Only capture uses it, on the UI thread; the hook and `RegisterHotKey` already work on virtual key codes of the foreground layout. |
+| Linux, X11 session | `X11KeyboardLayout` | XKB keymap of the X server (libX11), **active group**. |
+| Linux, Wayland session | `X11KeyboardLayout` | XKB keymap of Xwayland, which mirrors the compositor's, **first group**: Xwayland only learns the active group while one of its windows has focus. |
+| Other, or no X server / XKB | `KeyboardLayoutTable.UsLayout` | US names (positions). |
+
+`KeyboardLayoutTable.FromKeysyms` builds an immutable table from the keysyms of a group. It names each position the way Windows assigns virtual key codes, so both platforms agree:
+
+1. a Latin letter on the unshifted or shifted level (QWERTZ `Y`, AZERTY `A`);
+2. else a digit (the AZERTY top row has its digits on the shifted level);
+3. else a punctuation sign that has a `KeybindPrimaryKey`;
+4. else a Latin letter of another group (Cyrillic, Greek...);
+5. else the US name of the position, unless another position already produces that key: then the key cannot be bound (German `ß` while `-` names another key).
+
+`X11KeyboardLayout` reads the table once at creation, then a long-running task polls its own X connection every 500 ms for XKB keymap events (and group events under X11). After a change it reopens the connection, because Xlib may keep serving the keymap it cached, and publishes the new table with `Volatile.Write`; readers never lock. If the connection is lost, the last table stays in use.
+
+Shortcuts saved before layout support on Linux were positions. On a non-US layout, a letter, digit or punctuation shortcut now fires on the key that carries its name; recapture it if needed. There is no migration.
 
 While the runtime is active, capturing a combination already bound triggers that binding (the listener consumes the key), so the conflict message only appears for keys that reach the window.
 
@@ -158,7 +174,8 @@ Mapping tables must stay consistent; `KeyMappingConsistencyTests`, `WindowsHotke
 2. `K/Utilities/KeyCombinationParser.cs`: `ToPrimaryDisplayToken` and `PrimaryKeyAliases` (Avalonia `PhysicalKey`/`Key` names). The display token must parse back to the same key.
 3. `K/Runtime/GlobalKeyEventKeyResolver.cs`: `ResolveLinuxPrimaryKey` (add to `InputEventsCore/Models/KeyCode.cs` if needed) and `TryResolveWindowsPrimaryKey`; add `InlineData` rows with codes from the kernel headers and Microsoft's VK table.
 4. `K/Listeners/Windows/WindowsHotkeyMapper.ToVirtualKeyCode` (return 0 for an ambiguous VK and list it in `KeysWithoutUniqueVirtualKey`).
-5. Make sure an Avalonia `PhysicalKey` (Linux capture) and an Avalonia `Key` (Windows capture) map to it (alias if needed). Do not make the Linux resolver accept Avalonia names.
+5. Make sure an Avalonia `PhysicalKey` maps to it (alias if needed), and an Avalonia `Key` for the capture fallback. Do not make the Linux resolver accept Avalonia names.
+6. If its key depends on the layout, add its position and scan code to `K/Layouts/KeyboardLayoutPositions` and, for a punctuation sign, its keysym to `KeyboardLayoutTable.Punctuation`.
 
 ### Add a platform listener
 
@@ -172,10 +189,11 @@ Mapping tables must stay consistent; `KeyMappingConsistencyTests`, `WindowsHotke
 ## Invariants
 
 - The runtime starts before the listener.
-- Modifiers are never consumed; only the primary key of a matched shortcut, from press to release.
+- Modifiers are never consumed. A shortcut matched by the hook or evdev consumes its primary key from press to release; a registered Windows hotkey forwards press and release, and only its autorepeat is consumed.
+- Capture and listeners name keys through the same `IKeyboardLayout`.
 - `KeyCombination` is mutable but used as a dictionary key: clone or normalize at every boundary.
 - On Linux the grab must always be released on failure, or the user loses the keyboard.
 
 ## Tests
 
-`src/WindowSwitcher.Tests/Platform/Keybinds/`: `GlobalWindowKeybindRuntimeServiceTests`, `KeyCombinationParserTests`, `KeybindCatalogBuilderTests`, `KeyMappingConsistencyTests`, `WindowsHotkeyMapperTests`, `WindowKeybindManagerTests`, `WindowKeybindTargetCatalogServiceTests`, `WindowKeybindActivatorTests`. `Platform/Input/`: `GlobalKeyboardServiceTests`, `GlobalKeyboardEventMapperTests`, `WindowsKeyboardHookProcessorTests`, `LinuxGlobalKeyboardListenerTests`, `LinuxEvdevReaderTests`, `LinuxIoctlTests`, `NullGlobalKeyboardListenerTests`, `RuntimeGlobalKeyboardListenerFactoryTests`. `Windows/KeybindSettingsViewModelTests`, `Windows/AvaloniaKeybindCaptureMapperTests`, `Services/GlobalKeyboardStartupStatusServiceTests`.
+`src/WindowSwitcher.Tests/Platform/Keybinds/`: `GlobalWindowKeybindRuntimeServiceTests`, `KeyCombinationParserTests`, `KeybindCatalogBuilderTests`, `KeyMappingConsistencyTests`, `WindowsHotkeyMapperTests`, `WindowKeybindManagerTests`, `WindowKeybindTargetCatalogServiceTests`, `WindowKeybindActivatorTests`. `Platform/Input/`: `GlobalKeyboardServiceTests`, `GlobalKeyboardEventMapperTests`, `WindowsKeyboardHookProcessorTests`, `LinuxGlobalKeyboardListenerTests`, `LinuxEvdevReaderTests`, `LinuxIoctlTests`, `NullGlobalKeyboardListenerTests`, `RuntimeGlobalKeyboardListenerFactoryTests`. `Windows/KeybindSettingsViewModelTests`, `Windows/AvaloniaKeybindCaptureMapperTests`, `Services/GlobalKeyboardStartupStatusServiceTests`. Layouts: `Platform/Keybinds/KeyboardLayoutTableTests` (fake QWERTZ, AZERTY and Cyrillic keymaps), `KeyMappingConsistencyTests.LayoutScanCodes_AreTheEvdevCodesOfTheirPositions`, `Platform/X11/X11KeyboardLayoutIntegrationTests` (integration, needs `DISPLAY`).

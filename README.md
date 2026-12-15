@@ -167,6 +167,8 @@ You can also bind shortcuts directly to an individual client. Running windows ar
 
 The keybind editor rejects duplicate shortcuts on one target and conflicts between different targets. On Linux, it also displays setup guidance when input-device permissions are missing.
 
+Shortcuts follow your keyboard layout: a shortcut on `Y` is the key labelled Y, on QWERTZ as on QWERTY, and it moves with the label when you switch layout. On Linux under Wayland, the first configured layout is used.
+
 ![Keybinds page: one row per target, with an inline shortcut capture](docs/readme/settings-keybinds.svg)
 
 ### Settings reference

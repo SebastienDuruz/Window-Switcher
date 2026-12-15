@@ -72,6 +72,7 @@ public static class PlatformServiceCollectionExtensions
         services.AddSingleton<IGlobalKeyboardListener>(serviceProvider =>
             serviceProvider.GetRequiredService<IGlobalKeyboardListenerFactory>().Create()
         );
+        services.AddSingleton<IKeyboardLayout>(_ => RuntimeKeyboardLayoutFactory.Create());
         services.AddSingleton<HttpClient>();
         if (IsWindowsStoreBuild())
             services.AddSingleton<IAppUpdateService, StoreManagedAppUpdateService>();

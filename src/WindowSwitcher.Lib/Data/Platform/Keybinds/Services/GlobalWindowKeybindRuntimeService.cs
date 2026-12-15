@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using Serilog;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Abstractions;
+using WindowSwitcher.Lib.Data.Platform.Keybinds.Layouts;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Models;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Runtime;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Utilities;
@@ -19,6 +20,7 @@ public sealed class GlobalWindowKeybindRuntimeService
     private readonly IWindowKeybindManager _keybindManager;
     private readonly IWindowKeybindActivator _activator;
     private readonly INativeHotkeySource? _nativeHotkeySource;
+    private readonly IKeyboardLayout _keyboardLayout;
     private readonly ILogger _logger;
     private readonly HashSet<KeybindModifier> _pressedModifiers = [];
     private readonly Dictionary<
@@ -32,33 +34,52 @@ public sealed class GlobalWindowKeybindRuntimeService
     /// <summary>
     /// Creates a runtime keybind service.
     /// </summary>
+    /// <param name="globalKeyboardListener">Listener whose events are filtered.</param>
+    /// <param name="keybindManager">Source of the configured shortcuts.</param>
+    /// <param name="activator">Executes matched targets.</param>
+    /// <param name="keyboardLayout">Names the key positions reported by Linux listeners.</param>
     public GlobalWindowKeybindRuntimeService(
         IGlobalKeyboardListener globalKeyboardListener,
         IWindowKeybindManager keybindManager,
-        IWindowKeybindActivator activator
+        IWindowKeybindActivator activator,
+        IKeyboardLayout keyboardLayout
     )
         : this(
             globalKeyboardListener,
             keybindManager,
             activator,
+            keyboardLayout,
             Log.ForContext<GlobalWindowKeybindRuntimeService>()
         ) { }
+
+    /// <summary>
+    /// Creates a runtime keybind service that names key positions after the US layout.
+    /// </summary>
+    internal GlobalWindowKeybindRuntimeService(
+        IGlobalKeyboardListener globalKeyboardListener,
+        IWindowKeybindManager keybindManager,
+        IWindowKeybindActivator activator
+    )
+        : this(globalKeyboardListener, keybindManager, activator, KeyboardLayoutTable.UsLayout) { }
 
     internal GlobalWindowKeybindRuntimeService(
         IGlobalKeyboardListener globalKeyboardListener,
         IWindowKeybindManager keybindManager,
         IWindowKeybindActivator activator,
+        IKeyboardLayout keyboardLayout,
         ILogger logger
     )
     {
         ArgumentNullException.ThrowIfNull(globalKeyboardListener);
         ArgumentNullException.ThrowIfNull(keybindManager);
         ArgumentNullException.ThrowIfNull(activator);
+        ArgumentNullException.ThrowIfNull(keyboardLayout);
         ArgumentNullException.ThrowIfNull(logger);
 
         _globalKeyboardListener = globalKeyboardListener;
         _keybindManager = keybindManager;
         _activator = activator;
+        _keyboardLayout = keyboardLayout;
         _logger = logger;
         _nativeHotkeySource = globalKeyboardListener as INativeHotkeySource;
         if (_nativeHotkeySource is not null)
@@ -129,6 +150,7 @@ public sealed class GlobalWindowKeybindRuntimeService
             if (
                 !GlobalKeyEventKeyResolver.TryResolve(
                     keyEvent,
+                    _keyboardLayout,
                     out ResolvedGlobalKeyEvent resolvedEvent
                 )
             )

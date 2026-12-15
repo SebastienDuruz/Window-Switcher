@@ -63,7 +63,7 @@ sequenceDiagram
 
 ### 4. `MainWindow` constructor
 
-`MainWindow` is the de-facto UI composition root. It resolves `WinAccessorBase`, `IPreviewFrameProvider`, `IFloatingWindowSettingsService`, `IMainWindowConfigurationService`, `IWindowKeybindActivator` (and, for the settings window, `IWindowKeybindManager`, `IWindowKeybindTargetCatalogService`, `IGlobalKeyboardStartupStatusService`, `IPlatformAppInfoProvider`, `IAppUpdateService`). It creates with `new`:
+`MainWindow` is the de-facto UI composition root. It resolves `WinAccessorBase`, `IPreviewFrameProvider`, `IFloatingWindowSettingsService`, `IMainWindowConfigurationService`, `IWindowKeybindActivator` (and, for the settings window, `IWindowKeybindManager`, `IWindowKeybindTargetCatalogService`, `IGlobalKeyboardStartupStatusService`, `IKeyboardLayout`, `IPlatformAppInfoProvider`, `IAppUpdateService`). It creates with `new`:
 
 - `AvaloniaViewModelDispatcher`, `WindowListViewModel` (with `WindowAccessorWindowSnapshotProvider` and `ConfigFileWindowFilterSettingsProvider`), `MainWindowViewModel` (commands from delegates);
 - `FiltersViewModel` with two `PrefixListViewModel`/`PrefixListService`;
@@ -84,7 +84,7 @@ If `StartMinimized` is set it posts `HideToTray`.
 | `IFloatingWindowHandleConfigurator` | `WindowsFloatingWindowHandleConfigurator` | `NoOpFloatingWindowHandleConfigurator` |
 | `IPlatformAppInfoProvider` | `WindowsPlatformAppInfoProvider` | `LinuxPlatformAppInfoProvider` |
 
-Shared registrations: `PlatformCapabilityStatus`; `WinAccessorBase` (`RuntimeWinAccessorFactory().Create()`); `IPreviewFrameProvider` (`RuntimePreviewFrameProviderFactory.Create(accessor)`); `IGlobalKeyboardListenerFactory` + `IGlobalKeyboardListener`; `HttpClient`; `IAppUpdateService` (`StoreManagedAppUpdateService` when the assembly metadata `TelemetryDistributionChannel` is `windows_store`, otherwise `GitHubAppUpdateService`); `IGlobalKeyboardStartupStatusService`; `IGlobalKeyboardService`; `IWindowKeybindManager`; `IWindowKeybindTargetCatalogService`; `IWindowKeybindActivator`; `IGlobalWindowKeybindRuntimeService`; `IAppTelemetry` (Sentry or no-op, see [Logging and telemetry](logging-and-telemetry.md)); `IFloatingWindowSettingsService`; `IMainWindowConfigurationService`.
+Shared registrations: `PlatformCapabilityStatus`; `WinAccessorBase` (`RuntimeWinAccessorFactory().Create()`); `IPreviewFrameProvider` (`RuntimePreviewFrameProviderFactory.Create(accessor)`); `IGlobalKeyboardListenerFactory` + `IGlobalKeyboardListener`; `IKeyboardLayout` (`RuntimeKeyboardLayoutFactory.Create()`); `HttpClient`; `IAppUpdateService` (`StoreManagedAppUpdateService` when the assembly metadata `TelemetryDistributionChannel` is `windows_store`, otherwise `GitHubAppUpdateService`); `IGlobalKeyboardStartupStatusService`; `IGlobalKeyboardService`; `IWindowKeybindManager`; `IWindowKeybindTargetCatalogService`; `IWindowKeybindActivator`; `IGlobalWindowKeybindRuntimeService`; `IAppTelemetry` (Sentry or no-op, see [Logging and telemetry](logging-and-telemetry.md)); `IFloatingWindowSettingsService`; `IMainWindowConfigurationService`.
 
 Outside the container: `ConfigFileAccessor` (static `GetInstance()`), `StaticData`, `LinuxDependencies`, `LinuxSessionDetector`.
 
