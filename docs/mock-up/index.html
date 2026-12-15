@@ -44,7 +44,6 @@
                     </div>
                     <div class="menubar">
                         <span class="menu-header"><span class="access">S</span>ettings</span>
-                        <span class="menu-header"><span class="access">F</span>ile</span>
                     </div>
                     <div class="window-body" style="padding: 8px">
                         <div class="listbox">
@@ -68,7 +67,6 @@
                     </div>
                     <div class="menubar">
                         <span class="menu-header"><span class="access">S</span>ettings</span>
-                        <span class="menu-header"><span class="access">F</span>ile</span>
                     </div>
                     <div class="window-body" style="padding: 8px">
                         <div class="empty-list">
@@ -90,7 +88,6 @@
                     </div>
                     <div class="menubar">
                         <span class="menu-header"><span class="access">S</span>ettings</span>
-                        <span class="menu-header"><span class="access">F</span>ile</span>
                     </div>
                     <div class="window-body" style="padding: 8px">
                         <div class="listbox">
@@ -109,32 +106,6 @@
                 </div>
             </div>
 
-            <div class="variant">
-                <span class="variant-label">"File" menu open</span>
-                <div class="window main-window" style="height: 200px">
-                    <div class="titlebar">
-                        <img src="../../src/WindowSwitcher/Assets/WS_logo.png" alt="">
-                        <span class="title">WindowSwitcher</span>
-                        <span class="caption-buttons"><span>—</span><span class="disabled">▢</span><span class="close">✕</span></span>
-                    </div>
-                    <div class="menubar">
-                        <span class="menu-header"><span class="access">S</span>ettings</span>
-                        <span class="menu-header open"><span class="access">F</span>ile
-                            <div class="popup-menu" style="left: 0; top: 26px">
-                                <div class="menu-item"><span>Open <span class="access">l</span>ogs folder</span></div>
-                                <div class="menu-item hover"><span><span class="access">O</span>pen config folder</span></div>
-                            </div>
-                        </span>
-                    </div>
-                    <div class="window-body" style="padding: 8px">
-                        <div class="listbox">
-                            <div class="item win-row"><span class="win-title">Client 1 – Main</span><span class="win-process">exefile</span></div>
-                            <div class="item win-row"><span class="win-title">Client 2 – Alt</span><span class="win-process">exefile</span></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
         </div>
         <ul class="notes">
             <li>Each row shows <code>ShortWindowTitle</code> and, in gray on the right, the process name (truncated first when space runs out). Rows cannot be selected.</li>
@@ -143,7 +114,7 @@
             <li>Once the first window list has been read, when no window matches the filters, the list is replaced by a short explanation and an "Open filters" link that opens Settings › Filters. It is not shown while the first list is loading, so the window does not open tall and shrink.</li>
             <li>"Bring preview here" moves the preview of that window to the right of the main window, top-aligned (to the left when the right side lacks room, always inside the screen), and raises it above other windows, so a lost preview can be found and placed again. A preview hidden by "Hide active preview" is shown again; activating its window again hides it again.</li>
             <li>Right-clicking a row also opens the same actions as a preview: "Add to blacklist" (adds the full title to Settings › Filters › Hidden windows), "Add to temp blacklist" (hides the window until Window Switcher restarts) and "Rename window".</li>
-            <li>"Settings" is a top-level menu item without a submenu: it opens the <a href="#settings">Settings</a> window on the last page used.</li>
+            <li>"Settings" is a top-level menu item without a submenu: it opens the <a href="#settings">Settings</a> window on the last page used. The logs and config folders are opened from Settings › Files.</li>
         </ul>
     </section>
 
@@ -229,7 +200,7 @@
     <section class="screen" id="settings">
         <h2>Settings</h2>
         <p class="screen-meta">
-            <code>SettingsWindow.axaml</code> · <code>SettingsViewModel</code> (with <code>FiltersViewModel</code>, <code>KeybindSettingsViewModel</code> and <code>AppInfoViewModel</code> as pages) · fixed size, always on top.
+            <code>SettingsWindow.axaml</code> · <code>SettingsViewModel</code> (with <code>FiltersViewModel</code>, <code>KeybindSettingsViewModel</code>, <code>FilesViewModel</code> and <code>AppInfoViewModel</code> as pages) · fixed size, always on top.
         </p>
         <div class="stage">
             <div class="variant">
@@ -245,6 +216,7 @@
                     <input type="radio" name="settings-nav" id="nav-previews">
                     <input type="radio" name="settings-nav" id="nav-filters">
                     <input type="radio" name="settings-nav" id="nav-keybinds">
+                    <input type="radio" name="settings-nav" id="nav-files">
                     <input type="radio" name="settings-nav" id="nav-about">
 
                     <div class="settings-layout">
@@ -253,6 +225,7 @@
                             <label for="nav-previews">Previews</label>
                             <label for="nav-filters">Filters</label>
                             <label for="nav-keybinds">Keybinds</label>
+                            <label for="nav-files">Files</label>
                             <label for="nav-about">About</label>
                         </div>
 
@@ -458,6 +431,29 @@
                                     </div>
                             </div>
 
+                            <!-- ---------- Files ---------- -->
+                            <div class="page page-files">
+                                <h3>Files</h3>
+                                <div class="group">
+                                    <div class="card">
+                                        <div class="setting">
+                                            <span class="text">
+                                                <span class="label">Logs folder</span>
+                                                <span class="description">~/.local/state/WindowSwitcher/logs</span>
+                                            </span>
+                                            <button class="btn" type="button">Open</button>
+                                        </div>
+                                        <div class="setting">
+                                            <span class="text">
+                                                <span class="label">Config folder</span>
+                                                <span class="description">~/.config/WindowSwitcher</span>
+                                            </span>
+                                            <button class="btn" type="button">Open</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
                             <!-- ---------- About ---------- -->
                             <div class="page page-about">
                                 <h3>About</h3>
@@ -509,6 +505,7 @@
                             <label>Previews</label>
                             <label>Filters</label>
                             <label class="active">Keybinds</label>
+                            <label>Files</label>
                             <label>About</label>
                         </div>
                         <div class="content">
@@ -567,6 +564,7 @@
             <li><strong>Previews › Screen capture</strong> is only shown when <code>CanResetAllPreviews</code> is true (remembered Wayland capture selections).</li>
             <li><strong>Filters</strong>: "Shown windows" matches part of the title, "Hidden windows" the full title; matching ignores case. A row is removed only with its ✕ button; selecting a row does nothing else. <kbd>Enter</kbd> in a text box is the same as "Add".</li>
             <li><strong>Keybinds</strong>: one table, one row per target: the built-in actions (constants of <code>KeybindBuiltInTargets</code>), then the client windows (<code>title (process)</code>, sorted alphabetically). Each shortcut is a chip with its ✕ remove button; "+" opens the capture in the same row ("Press the shortcut…", then the captured keys) with Save and Cancel; only one row captures at a time. A rejected shortcut (duplicate, conflict) keeps the capture open. The status line is green for a success and red for an error. The red banner only appears when global keyboard access has an issue (Linux); its text depends on the diagnostic.</li>
+            <li><strong>Files</strong>: "Open" opens the logs folder (<code>StaticData.LogFolder</code>) or the folder that contains <code>config.json</code> (<code>StaticData.DataFolder</code>) in the system file manager. Paths are examples.</li>
             <li><strong>About</strong>: "Update" is only visible when <code>CanUpdateNow</code> is true. Possible update messages: "Checking for updates...", "Version X is available.", "You are up to date.", "Update check failed: …", "Preparing update...". On Windows, the preview mode reads "Desktop Window Manager (DWM)".</li>
             <li>System values (OS, paths, dependencies) are examples.</li>
         </ul>

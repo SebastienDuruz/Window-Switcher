@@ -9,5 +9,6 @@ public enum SettingsPage
     Previews = 1,
     Filters = 2,
     Keybinds = 3,
-    About = 4,
+    Files = 4,
+    About = 5,
 }

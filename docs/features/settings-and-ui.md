@@ -9,10 +9,11 @@ DI is used only for platform and Lib services. **View models and windows are bui
 | Window / page | DataContext | Built in | Main dependencies |
 | --- | --- | --- | --- |
 | `Windows/MainWindow.axaml` | `MainWindowViewModel` | `App.OnFrameworkInitializationCompleted` | `WindowListViewModel(IWindowSnapshotProvider, IWindowFilterSettingsProvider, IViewModelDispatcher)`, command delegates implemented in `MainWindow` |
-| `Windows/SettingsWindow.axaml` (sidebar `ListBox` + `Carousel`, both bound to `SelectedPageIndex`) | `SettingsWindowViewModel` | `MainWindow.CreateSettingsWindow` | `SettingsViewModel`, `FiltersViewModel`, `KeybindSettingsViewModel`, `IKeyboardLayout` (shortcut capture), `AppInfoViewModel`, `SettingsResetActions`; the window builds `SettingsWindowViewModel` with its own `confirm` and page-shown callbacks |
+| `Windows/SettingsWindow.axaml` (sidebar `ListBox` + `Carousel`, both bound to `SelectedPageIndex`) | `SettingsWindowViewModel` | `MainWindow.CreateSettingsWindow` | `SettingsViewModel`, `FiltersViewModel`, `KeybindSettingsViewModel`, `IKeyboardLayout` (shortcut capture), `FilesViewModel`, `AppInfoViewModel`, `SettingsResetActions`; the window builds `SettingsWindowViewModel` with its own `confirm` and page-shown callbacks |
 | `Windows/Settings/GeneralSettingsPage.axaml`, `PreviewSettingsPage.axaml` | inherit `SettingsWindowViewModel`; bind `Settings.X` | — | `SettingsViewModel(ISettingsRepository, applyAction, applyPreviewHighlightColor)` |
 | `Windows/Settings/FilterSettingsPage.axaml` (+ `PrefixListEditor`) | `FiltersViewModel` | `MainWindow` | two `PrefixListViewModel(PrefixListService)` |
 | `Windows/Settings/KeybindSettingsPage.axaml` | `KeybindSettingsViewModel` | `CreateSettingsWindow` | see [Global keybinds](global-keybinds.md#settings-ui) |
+| `Windows/Settings/FilesSettingsPage.axaml` | `FilesViewModel` | `CreateSettingsWindow` | `StaticData.LogFolder`, `StaticData.DataFolder`, `MainWindow.OpenFolder` delegate |
 | `Windows/Settings/AboutSettingsPage.axaml` | `AppInfoViewModel` | `CreateSettingsWindow` | `IPlatformAppInfoProvider`, `IAppUpdateService`, shutdown delegate |
 | `Windows/ConfirmationWindow.axaml` | `ConfirmationViewModel(ConfirmationRequest)` | `ConfirmationWindow.ShowAsync(owner, request)` | modal, returns `bool`; closing = cancel |
 | `Windows/RenameWindow.axaml` | `RenameViewModel` | `MainWindow` (reused) | `ShowAndWaitForResultAsync` |
@@ -22,7 +23,7 @@ Supporting pieces:
 
 - `IViewModelDispatcher` (`ViewModels/Abstractions/`) with `AvaloniaViewModelDispatcher` (`InvokeAsync` at `Background` priority) in production and `ImmediateViewModelDispatcher` in tests.
 - `UtilityWindowService.HandleClosing` (`Windows/Services/`): settings and rename windows hide instead of closing, unless `StaticData.AppClosing` is set or the close reason is `WindowCloseReason.OwnerWindowClosing` (the settings window when it is owned by the main window; the rename window is never owned). Canceling an owner-triggered close would cancel the main window's close too.
-- `SettingsPage` enum (`ViewModels/SettingsPage.cs`): `General = 0, Previews = 1, Filters = 2, Keybinds = 3, About = 4` — the value **is** the sidebar and carousel index.
+- `SettingsPage` enum (`ViewModels/SettingsPage.cs`): `General = 0, Previews = 1, Filters = 2, Keybinds = 3, Files = 4, About = 5` — the value **is** the sidebar and carousel index.
 - `SettingsWindow.OnPageShown`: Keybinds → `RefreshTargets()`; About → `Refresh()` + update check (throttled to 5 min). Entry points: `ShowPage(page, owner)`, `ShowLastPage(owner)`.
 
 ## Settings reference
@@ -66,13 +67,17 @@ All destructive resets are confirmed through `ConfirmationWindow` (`SettingsWind
 ## Main window
 
 - `MainWindow.axaml`: width 300, height sized to content, not resizable, `Topmost`, compiled bindings.
-- Menu: **Settings** (last page used), **File > Open logs folder** (`StaticData.LogFolder`), **File > Open config folder** (`StaticData.DataFolder`), opened with `Process.Start(UseShellExecute)` in code-behind.
+- Menu: a single **Settings** item (last page used). The logs and config folders are opened from `Settings > Files` (see below).
 - Window list: one `Button.window-row` per `WindowConfig` (title + process name) → `ActivateWindowCommand`; the active row has a translucent `HighlightBrush` border (see [Window discovery](window-discovery-and-filters.md#active-window-highlight)).
 - Empty state ("No window matches your filters." + "Open filters" link) shown only after the first successful load (`WindowListViewModel.ShowEmptyState`).
 - Row context menu: built in code (see [Window discovery](window-discovery-and-filters.md#5-main-list-commands)).
 - Tray (`App.axaml`): click or "Open" → `RestoreFromTray`; "Exit" → `MainWindow.Close()`. Minimizing hides to tray.
 - **Closing the main window quits the application** (see [Startup and composition](../architecture/startup-and-composition.md#shutdown)).
 - `StartupUpdateNotificationService` opens `Settings > About` when an update is found 10 s after startup; `MissingDependencyNotificationService` shows one dialog listing missing Linux dependencies.
+
+## Files page
+
+`FilesViewModel(logsFolder, configFolder, openFolder)` shows `StaticData.LogFolder` and `StaticData.DataFolder` (the folder of `config.json`) with an **Open** button each (`OpenLogsFolderCommand`, `OpenConfigFolderCommand`). Opening is delegated to `MainWindow.OpenFolder`, which calls `Process.Start(UseShellExecute)` and logs a warning when the folder cannot be opened.
 
 ## Theming
 

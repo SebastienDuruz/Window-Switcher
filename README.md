@@ -52,7 +52,7 @@ The images in this README are generated from the HTML/CSS interface mock-up in [
 - Per-window preview position and size persistence
 - Fixed or individually resizable previews; previews without a saved position open side by side
 - Option to hide every preview and switch only from the main list or with keybinds
-- One settings window (General, Previews, Filters, Keybinds, About) with confirmed resets
+- One settings window (General, Previews, Filters, Keybinds, Files, About) with confirmed resets
 - Configurable movement, startup behavior, and active-window highlight color
 - Native Wayland window listing and activation on KDE Plasma
 - Wayland capture selections remembered across restarts
@@ -105,7 +105,7 @@ After installing or building the application:
 6. Optionally open `Settings > Keybinds` and assign shortcuts to built-in actions or individual clients.
 7. Use the **General** and **Previews** pages of `Settings` to adjust preview dragging, sizing, hover focus, startup behavior, and highlight color.
 
-![Main window: window list, empty state, right-click menu and File menu](docs/readme/main-window.svg)
+![Main window: window list, empty state and right-click menu](docs/readme/main-window.svg)
 
 The main window refreshes its matching-window list automatically. Each row shows the window title and its process name; a translucent background in the highlight color marks the window whose preview is highlighted as active. Click a row to activate its window, as with a click on its preview. When no window matches the filters, the main window says so and offers a link to `Settings > Filters`. Preview windows are created and removed as matching applications open and close.
 
@@ -198,9 +198,7 @@ Settings are persisted as they change.
 
 | Menu | Command | Purpose |
 | --- | --- | --- |
-| `Settings` | | Open the settings window (General, Previews, Filters, Keybinds, About) on the last page used. The About page shows diagnostics, version information, and updates. |
-| `File` | `Open logs folder` | Open the directory containing the application log files. |
-| `File` | `Open config folder` | Open the directory containing `config.json`. |
+| `Settings` | | Open the settings window (General, Previews, Filters, Keybinds, Files, About) on the last page used. The Files page opens the logs folder and the folder containing `config.json`. The About page shows diagnostics, version information, and updates. |
 
 ### Diagnostics and updates
 
@@ -288,7 +286,7 @@ Preferences are stored in `config.json` inside the application data directory:
 | Windows | `%APPDATA%\WindowSwitcher\config.json` |
 | Linux | `~/.config/WindowSwitcher/config.json` in a typical desktop session |
 
-Use `File > Open config folder` to open the exact directory for the current system.
+Use `Settings > Files > Config folder` to open the exact directory for the current system.
 
 The file contains:
 
@@ -336,7 +334,7 @@ The `SentryDsn` value in `config.json` can redirect events for a custom build, b
 
 ### Local logs
 
-Window Switcher writes a rolling log file on the local machine. It is never uploaded; attach it to an issue yourself when reporting a problem. Use **File > Open logs folder** to open the log folder (**File > Open config folder** opens the folder that contains `config.json`).
+Window Switcher writes a rolling log file on the local machine. It is never uploaded; attach it to an issue yourself when reporting a problem. Use **Settings > Files > Logs folder** to open the log folder (**Config folder** on the same page opens the folder that contains `config.json`).
 
 | Platform | Folder |
 | --- | --- |
@@ -376,7 +374,7 @@ On Windows, the equivalent packaging option is:
 2. Check that the window title contains that entry and is not an exact blacklist match.
 3. On Linux, confirm that the desktop window manager exposes the EWMH `_NET_CLIENT_LIST` property and that the target is an X11 or XWayland window.
 4. On Wayland outside KDE Plasma, confirm that the target application is using XWayland. Native Wayland windows are only discoverable on KDE Plasma.
-5. On KDE Plasma, open `Settings > About` and check that the `window-control` line under **Dependency status** includes `KWin script`. If it does not, confirm that `XDG_CURRENT_DESKTOP` contains `KDE` in the environment that launches Window Switcher. If it does, open `File > Open logs folder` and look for `KWin window watcher started`; KWin script warnings in the log explain why the watcher could not start (for example, `XDG_RUNTIME_DIR` not set).
+5. On KDE Plasma, open `Settings > About` and check that the `window-control` line under **Dependency status** includes `KWin script`. If it does not, confirm that `XDG_CURRENT_DESKTOP` contains `KDE` in the environment that launches Window Switcher. If it does, open `Settings > Files > Logs folder` and look for `KWin window watcher started`; KWin script warnings in the log explain why the watcher could not start (for example, `XDG_RUNTIME_DIR` not set).
 
 ### A preview is blank or unavailable
 

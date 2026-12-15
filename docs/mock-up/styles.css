@@ -648,6 +648,7 @@ ul.notes {
 #nav-previews:checked ~ .settings-layout label[for="nav-previews"],
 #nav-filters:checked ~ .settings-layout label[for="nav-filters"],
 #nav-keybinds:checked ~ .settings-layout label[for="nav-keybinds"],
+#nav-files:checked ~ .settings-layout label[for="nav-files"],
 #nav-about:checked ~ .settings-layout label[for="nav-about"] {
     background: rgba(255, 255, 255, 0.08);
     color: var(--text);
@@ -658,6 +659,7 @@ ul.notes {
 #nav-previews:checked ~ .settings-layout label[for="nav-previews"]::before,
 #nav-filters:checked ~ .settings-layout label[for="nav-filters"]::before,
 #nav-keybinds:checked ~ .settings-layout label[for="nav-keybinds"]::before,
+#nav-files:checked ~ .settings-layout label[for="nav-files"]::before,
 #nav-about:checked ~ .settings-layout label[for="nav-about"]::before {
     content: "";
     position: absolute;
@@ -674,6 +676,7 @@ ul.notes {
 #nav-previews:checked ~ .settings-layout .page-previews,
 #nav-filters:checked ~ .settings-layout .page-filters,
 #nav-keybinds:checked ~ .settings-layout .page-keybinds,
+#nav-files:checked ~ .settings-layout .page-files,
 #nav-about:checked ~ .settings-layout .page-about {
     display: block;
 }
