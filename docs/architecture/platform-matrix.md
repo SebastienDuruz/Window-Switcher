@@ -15,7 +15,7 @@ Which implementation runs on which platform, and where the decision is made.
 Where decisions are made:
 
 - **DI** (`src/WindowSwitcher/Hosting/PlatformServiceCollectionExtensions.cs`) branches only on the OS.
-- **`RuntimeWinAccessorFactory`**, **`RuntimePreviewFrameProviderFactory`** (`Data/Platform/WindowAccess/Factories/`) and **`RuntimeGlobalKeyboardListenerFactory`** (`Data/Platform/Keybinds/Factories/`) branch on session and desktop.
+- **`RuntimeWinAccessorFactory`**, **`RuntimePreviewFrameProviderFactory`** (`Data/Platform/WindowAccess/Factories/`), **`RuntimeGlobalKeyboardListenerFactory`** and **`RuntimeKeyboardLayoutFactory`** (`Data/Platform/Keybinds/Factories/`) branch on session and desktop.
 - **`Program.BuildAvaloniaApp`** chooses the Avalonia rendering modes (see [Startup](startup-and-composition.md#1-programmain)).
 
 ## Implementation table

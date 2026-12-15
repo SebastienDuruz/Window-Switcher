@@ -50,7 +50,7 @@ Process-wide singleton: `ConfigFileAccessor.GetInstance()` (`Lazy`). The `intern
 | `Config` | Deep-cloned snapshot. |
 | `ReadConfig<T>(Func<ConfigFile,T>)` | Runs the reader on a clone, **under the lock**. |
 | `UpdateConfig(Action<ConfigFile>)` / `UpdateConfigAsync(...)` | Mutates under the lock, normalizes, bumps the version, writes the file atomically. |
-| `WriteUserSettings()` / `WriteUserSettingsAsync()` | Writes the current state. |
+| `WriteUserSettings()` | Writes the current state synchronously (used by `IMainWindowConfigurationService.PersistUserSettings`). `UpdateConfigAsync` is the only asynchronous writer. |
 | `SaveFloatingWindowSettings(WindowConfig)` | Upserts a preview entry by `ConfigKey` (clone, `WindowId` blanked). |
 | `GetFloatingWindowConfig(WindowConfig)` | Finds the entry by key, falls back to a normalized-title match (rewrites and persists the key); returns a clone carrying the runtime `WindowId` and `ProcessName`. |
 | `ResetUserSettings()` | Writes a normalized `new ConfigFile()`. |
@@ -65,7 +65,7 @@ UI-side wrappers (`src/WindowSwitcher/Windows/Services/`): `ConfigFileSettingsRe
 - **Concurrency:** `_syncRoot` protects the in-memory config; `_fileWriteGate` serializes disk writes; `_configVersion` makes the latest change win (`WriteConfigAtomicIfCurrent` skips stale snapshots).
 - **Atomic write:** `config.json.<guid>.tmp` then `File.Move(..., overwrite: true)`.
 - **Load failures** (`ReadUserSettings`): missing file → defaults written. Unreadable file (`io_error`, `access_denied`, `invalid_json`, `unexpected_error`) → defaults in memory, the file is renamed `config.json.unreadable-<UTC timestamp>`. If that rename fails, `_persistenceSuspended` is set and **nothing is written for the rest of the session** (never overwrite a file that failed to load). The failure is reported once to Sentry as `config_load_failure`.
-- **Normalization** (`NormalizeConfig`, on load and every update): null lists become empty; invalid `TelemetryInstallationId` is regenerated; null preview entries are dropped and missing `ConfigKey`s computed; `WindowKeybindTargets` rebuilt through `KeybindCatalogBuilder.Build`; blank `ScreenCastRestoreTokens` entries dropped. If normalization changes the JSON, the file is rewritten at startup.
+- **Normalization** (`NormalizeConfig`, on load and every update): null lists become empty; a null `SentryDsn` becomes an empty string; invalid `TelemetryInstallationId` is regenerated; null preview entries are dropped and missing `ConfigKey`s computed; `WindowKeybindTargets` rebuilt through `KeybindCatalogBuilder.Build`; blank `ScreenCastRestoreTokens` entries dropped. If normalization changes the JSON, the file is rewritten at startup.
 
 ## Adding a config property
 

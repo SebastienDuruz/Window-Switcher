@@ -30,7 +30,8 @@ File: `Lib/WindowAccess/Accessors/Abstractions/WinAccessorBase.cs` (public abstr
 | Member | Kind | Contract |
 | --- | --- | --- |
 | `TryGetWindowsAsync(ct)` | abstract | Fresh snapshot. **`null` = cannot read** (keep previous state). Empty = no eligible window. |
-| `TryActivateWindowAsync(windowId, ct)` | abstract | `true` when the activation request was accepted. |
+| `TryActivateWindowAsync(windowId, ct)` | abstract | `true` when the activation request was accepted (on Windows: when the foreground is confirmed to belong to the target). Used by previews and the main list. |
+| `TryActivateWindowFromKeybindAsync(windowId, ct)` | internal virtual | Activation used by `WindowKeybindActivator`. Defaults to `TryActivateWindowAsync`; `WindowsWinAccessor` overrides it to run the native path on the caller's thread (the shortcut queue worker) instead of `Task.Run`. |
 | `TryRenameWindowAsync(windowId, title, ct)` | abstract | `true` when the rename was accepted. |
 | `TryGetActiveWindowIdAsync(ct)` | virtual | Focused window id; default `null`. Only `WindowsWinAccessor` overrides it. |
 | `GetWindowsAsync(ct)` | non-virtual | `TryGetWindowsAsync() ?? []`. Does **not** update the recent snapshot. |
@@ -57,7 +58,7 @@ The accessor raises no events. A `TimeProvider` constructor overload exists for 
 
 | Backend | Format | Parser |
 | --- | --- | --- |
-| Windows | HWND as decimal (`IntPtr.ToString()`) | `WindowsWinAccessor.TryParseWindowId` |
+| Windows | HWND as decimal (`IntPtr.ToString()`) | `IntPtr.TryParse`, inline in `WindowsWinAccessor` |
 | X11 / EWMH | `0x%08x` (`X11EwmhWindowAccessor.FormatWindowId`) | accepts with/without `0x`, rejects 0 |
 | KWin native Wayland | `kwin:<Guid D>` (`KWinWaylandWindowAccessor.WindowIdPrefix`) | `IsKWinWindowId` (Ordinal prefix) |
 
@@ -72,7 +73,7 @@ A new backend **must** choose a format that cannot collide with these (the compo
 - **Enumeration:** `EnumWindows`; eligible when visible, unowned (`GetWindow(GW_OWNER)==0`) and with a non-empty title. Skips titles equal to `StaticData.AppName`, PID 0 and the own PID. Titles are trimmed. `EnumWindows` failure returns `null`.
 - **Process names:** `ProcessNameCache` (5 s TTL, cleared above 512 entries, failures cached as `""`) over `WindowsProcessNameReader.Read` (`QueryFullProcessImageNameW`, fallback `Process.GetProcessById` on access denied).
 - **Active window:** `GetForegroundWindow` then `GetAncestor(GA_ROOTOWNER)` so an owned dialog maps to its owner.
-- **Activation** (`WindowsForegroundActivation.TryActivateAsync`): validate the handle and call `SetForegroundWindow`. After an explicit refusal, an empty `SendInput` mouse event can enable one retry if the foreground has stayed the same. An accepted request can restore a minimized target with `ShowWindowAsync(SW_RESTORE)`. Observe the foreground for up to 200 ms using asynchronous delays. The target or an owned dialog confirms success. A newer activation supersedes an outstanding confirmation. Refused requests and confirmation timeouts return `false`, with separate log messages. The timeout concerns confirmation and does not reverse an accepted Win32 request.
+- **Activation:** `WindowsWinAccessor` parses the HWND and checks `IsWindow`, then calls `WindowsForegroundActivation.TryActivateAsync`. If the foreground already belongs to the target (the window or a window whose root owner is it), it returns `true` at once. Otherwise, under a lock, it calls `SetForegroundWindow`; after an explicit refusal with an unchanged foreground, it sends an empty `SendInput` mouse event and retries once. An accepted request restores a minimized target with `ShowWindowAsync(SW_RESTORE)` (only when `IsIconic`). It then polls the foreground every 10 ms for up to 200 ms; the target or an owned window confirms success. Preview, main-list and keybind activations share one instance: a newer request makes an outstanding confirmation return `false` without logging. Refusals and confirmation timeouts return `false` with separate warnings; cancellation throws `OperationCanceledException`. The timeout concerns confirmation and does not reverse an accepted Win32 request.
 - **Rename:** `SetWindowText`.
 
 ### Linux X11 / XWayland — `X11EwmhWindowAccessor` + `X11EwmhClient`
@@ -123,7 +124,7 @@ Session and desktop come from `LinuxSessionDetector` (see [Platform matrix](../a
 `App/ViewModels/WindowListViewModel.cs`:
 
 - The constructor starts `Task.Run(RunPeriodicTask)`: one immediate refresh, then a `PeriodicTimer` every `WindowListRefreshIntervalMs = 250` ms. No debounce; `_refreshGate` serializes refreshes. Exceptions are logged and the loop continues; `Dispose()` cancels.
-- Source: `WindowAccessorWindowSnapshotProvider` (`App/Windows/Services/`) calls `RefreshWindowsAsync` (so the main list also feeds the recent snapshot used by keybinds). A `null` snapshot leaves the list unchanged; otherwise `ApplyWindowsWithFilters` runs on the UI thread through `IViewModelDispatcher`.
+- Source: `WindowAccessorWindowSnapshotProvider` (`App/Windows/Services/`) calls `RefreshWindowsAsync` (so the main list also feeds the recent snapshot used by keybinds). A `null` snapshot leaves the list unchanged; otherwise `ApplyWindowsWithFilters` runs on the UI thread through `IViewModelDispatcher`. The first non-null snapshot also marks the list as loaded (`ShowEmptyState`), so the empty-state message never appears before the first read; this avoids an initial resize that can leave the window squashed under Xwayland.
 
 ### Filter semantics
 
@@ -199,7 +200,7 @@ Touch `WindowListViewModel.ApplyWindowsWithFilters`, `ConfigFileWindowFilterSett
 
 - **`null` vs empty** is meaningful everywhere: `null` keeps the current list, previews and recent snapshot (`WinAccessorBaseTests`, `WindowListViewModelTests.FetchWindowsWithFiltersAsync_KeepsWindows_WhenSnapshotIsUnavailable`).
 - Only `RefreshWindowsAsync` updates the recent snapshot.
-- The active window id is only available on Windows; keybind cycling falls back to the tracked active preview elsewhere.
+- The active window id is only available on Windows; keybind cycling falls back elsewhere to the last client activated by a keybind or reported by `FloatingPreviewCoordinator` through `NotifyWindowActivated`.
 - **Two `WindowConfig` instances per window**: the list item and the preview config (a clone loaded from `config.json`). The 250 ms refresh updates only the list item's title, so external title changes do not reach the preview label.
 - A window whose title stops matching the whitelist disappears and its preview closes; when it reappears it gets a new preview placed from its persisted `ConfigKey`.
 - `WindowBlacklistCoordinator` and `ConfigFileWindowFilterSettingsProvider` have no direct tests.

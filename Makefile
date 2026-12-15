@@ -29,7 +29,7 @@ help:
 	@echo "  make installer     Build the Windows installer (requires makensis)"
 	@echo "  make artifacts     Build every artifact the current host supports"
 	@echo ""
-	@echo "Set SENTRY_TELEMETRY=false to compile without Sentry."
+	@echo "Set SENTRY_TELEMETRY=true to compile with Sentry (off by default)."
 	@echo "Set TELEMETRY_DISTRIBUTION_CHANNEL and TELEMETRY_PACKAGE_KIND to label packaged builds."
 
 restore:

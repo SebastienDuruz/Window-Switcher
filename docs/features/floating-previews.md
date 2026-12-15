@@ -30,7 +30,7 @@ flowchart TD
 ```
 
 - **Creation:** `SetInitialWindowSettings` uses the persisted `WindowConfig` from `ConfigFileAccessor.GetFloatingWindowConfig` (position, size, original title) or places the window in its default slot; sets the label; removes decorations when the policy has no border; builds the context menu; applies settings. Then the service starts and the window is shown unless hidden (`IsHiddenForNow`).
-- **Closing:** a user close is **cancelled**: only `RequestCloseFromHost` or `StaticData.AppClosing` let a preview close. On close, `WindowConfig` is saved (`IFloatingWindowSettingsService.Save` → `ConfigFileAccessor.SaveFloatingWindowSettings`), the active preview is cleared, and `FloatingWindowService.Stop` cancels capture, discards frames, unregisters the thumbnail, and calls `ForgetWindow`.
+- **Closing:** a user close is **cancelled**: only `RequestCloseFromHost` or `StaticData.AppClosing` let a preview close. Every close attempt, including a cancelled user close, saves `WindowConfig` (`IFloatingWindowSettingsService.Save` → `ConfigFileAccessor.SaveFloatingWindowSettings`) and clears the active preview; only an accepted close calls `FloatingWindowService.Stop`, which cancels capture, discards frames, unregisters the thumbnail, and calls `ForgetWindow`.
 - A preview exists for every listed window even when floating previews are hidden.
 
 ## Frame path (Linux)
@@ -55,7 +55,7 @@ flowchart TD
 | Per preview | `UseFixedWindowSize = false`, `ResizeWindows` | Each preview keeps its size (default 100×83); edges draggable when `ResizeWindows` (8 px grip). |
 | Fixed | `UseFixedWindowSize = true`, `WindowWidth`, `WindowHeight` | Same size for every preview, `CanResize = false`. |
 
-When values are written: position on pointer release, default placement and `MoveNextTo`; size on every resize; the whole `WindowConfig` is saved to disk only when the preview closes (including at application exit).
+When values are written: position on pointer release, default placement and `MoveNextTo`; size on every resize; the whole `WindowConfig` is saved to disk on every close attempt of the preview (including at application exit).
 
 ## Interaction
 
@@ -100,4 +100,4 @@ Default grid: `PreviewSlotLayout`, `PreviewSlotAllocator`, `FloatingWindow.Place
 
 ## Tests
 
-`src/WindowSwitcher.Tests/Windows/`: `FloatingPreviewCoordinatorTests`, `PreviewPipelineTests` (frame queue, debounced refresh), `PreviewPlacementTests`, `PreviewSlotLayoutTests`. Code-behind (`FloatingWindow.axaml.cs`) is excluded from coverage.
+`src/WindowSwitcher.Tests/Windows/`: `FloatingPreviewCoordinatorTests`, `LatestPreviewFrameQueueTests` and `DebouncedRefreshTests` (both in `PreviewPipelineTests.cs`), `PreviewPlacementTests`, `PreviewSlotLayoutTests`. Code-behind (`FloatingWindow.axaml.cs`) is excluded from coverage.

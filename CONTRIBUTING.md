@@ -15,7 +15,7 @@ Each documentation file has a single role:
 
 - Search the [existing issues](https://github.com/SebastienDuruz/Window-Switcher/issues) before opening a new one.
 - Open an issue before investing in a significant behavioral or architectural change, so the approach can be discussed first.
-- Bug reports should include the application version and the non-sensitive diagnostic information shown under `Settings > About` (operating system, session type, desktop environment, preview mode, dependency status).
+- Bug reports should include the application version and the non-sensitive diagnostic information shown under `Settings > About` (operating system, session type, window control backend, preview mode, dependency status).
 - Do not post `config.json` or log files publicly without reviewing them first. They can contain window identifiers, file paths, and other details about your system.
 
 ## Development setup
@@ -79,7 +79,7 @@ Include this checklist in the description and tick each item:
 [`AGENTS.md`](AGENTS.md) is the normative reference and is applied during code review. In short:
 
 - The UI layer contains no business logic, and ViewModels perform no I/O or operating-system calls.
-- Every operating-system interaction goes through `WindowSwitcher.Lib`; OS-specific code lives in `src/WindowSwitcher.Lib/Data/Platform/WindowAccess`.
+- Every operating-system interaction goes through `WindowSwitcher.Lib`; OS-specific code lives under `src/WindowSwitcher.Lib/Data/Platform/`, next to the subsystem it belongs to.
 - Nullable reference types stay enabled, and the null-forgiving operator (`!`) is not used without a justification.
 - I/O and long-running work are asynchronous; `.Result` and `.Wait()` are never used.
 - Public APIs in `WindowSwitcher.Lib` have XML documentation.
@@ -88,7 +88,7 @@ Include this checklist in the description and tick each item:
 
 - Log through Serilog with constant message templates and named properties, using the levels described in `AGENTS.md`.
 - Never write window titles, keystrokes, credentials, or DSNs to logs or to Sentry.
-- Handled errors are logged only; they never create a Sentry event. Only unhandled exceptions are reported.
+- Handled errors are logged only; they never create a Sentry event. Only unhandled exceptions are reported, plus the single existing `config_load_failure` report.
 
 See [Privacy and error reporting](README.md#privacy-and-error-reporting) for what the application sends.
 

@@ -35,7 +35,7 @@ CI (`.github/workflows/tests.yml`) runs on `ubuntu-24.04` (with `build-essential
 
 - **View models** are tested without Avalonia: build them with fakes and lambdas (`new SettingsViewModel(fakeRepo, () => applyCount++, c => applied = c)`).
 - **Platform-specific tests** skip with `Assert.Skip`, `Assert.SkipUnless(OperatingSystem.IsLinux(), "...")` or `Assert.SkipWhen`; never return early.
-- **Native integration tests** carry `[Trait("Category", "Integration")]`. X11 tests need `DISPLAY`, draw only off-screen override-redirect windows, and skip under rootless XWayland.
+- **Native integration tests** carry `[Trait("Category", "Integration")]`. X11 tests need `DISPLAY`. Capture tests draw only off-screen override-redirect windows and skip under rootless Xwayland; the keyboard layout test only reads the server keymap and runs there too.
 - A test documenting a confirmed, unfixed bug may be skipped with a `Known bug:` reason; remove the skip with the fix.
 - Sentry-only tests (`AppExceptionTests.cs`, `Diagnostics/SentryBreadcrumbSinkTests.cs`) are excluded from the project when `EnableSentryTelemetry` is not `true`.
 
@@ -55,4 +55,4 @@ Each feature page lists its own tests: [window discovery](../features/window-dis
 
 ## Coverage
 
-`coverage.runsettings` includes `WindowSwitcher.dll` and `WindowSwitcher.Lib.dll` and excludes P/Invoke declaration files (`Data/Platform/Interop/*`, `X11Native.cs`, `LinuxNative.cs`, `LibPipeWireNative.cs`, `WindowSwitcherPipeWireNative.cs`), `*.axaml` and `*.axaml.cs`, `Program.cs`, `Hosting/AppServiceProvider.cs`, `SentrySdkAdapter.cs`, and generated code. Logic placed in code-behind is therefore not measured: keep it in view models or services.
+`coverage.runsettings` includes `WindowSwitcher.dll` and `WindowSwitcher.Lib.dll` and excludes P/Invoke declaration files (`Data/Platform/Interop/*`, `X11Native.cs`, `X11KeyboardNative.cs`, `LinuxNative.cs`, `LibPipeWireNative.cs`, `WindowSwitcherPipeWireNative.cs`), `*.axaml` and `*.axaml.cs`, `Program.cs`, `Hosting/AppServiceProvider.cs`, `SentrySdkAdapter.cs`, and generated code. Logic placed in code-behind is therefore not measured: keep it in view models or services.

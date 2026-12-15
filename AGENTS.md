@@ -139,7 +139,7 @@ All changes MUST compile and all tests MUST pass before submission.
 - Silent failures are forbidden.
 - Logs MUST NOT contain sensitive data (no window titles, keystrokes, credentials or DSNs).
 - Logging uses Serilog through `Serilog.ILogger`. Classes receive the logger through their constructor when they are constructed by tests; `Log.ForContext<T>()` is only used as the default at composition points or in static native helpers.
-- The process-wide logger is configured first in `Program.Main` (`Hosting/AppLogging.cs`): rolling file under the platform log folder (`StaticData.LogFolder`), asynchronous writes, and a global filter that drops identical messages repeated within 30 seconds. Call sites in hot paths do not need their own throttling.
+- The process-wide logger is configured in `Program.Main` right after the single-instance check, before any service is resolved (`Hosting/AppLogging.cs`): rolling file under the platform log folder (`StaticData.LogFolder`), asynchronous writes, and a global filter that drops identical messages repeated within 30 seconds. Call sites in hot paths do not need their own throttling.
 - Message templates MUST be constant strings with named properties; pass the exception object as the first argument instead of formatting `exception.Message`.
 - Level classification:
   - `Debug`: best-effort cleanup failures (dispose, stop during shutdown).
@@ -177,7 +177,7 @@ All changes MUST compile and all tests MUST pass before submission.
 - Avoid static dependencies; prefer dependency injection.
 - Tests that only apply to one platform MUST call `Assert.Skip`/`Assert.SkipUnless` instead of returning early, so they are reported as skipped rather than passed.
 - A test that documents a confirmed, not yet fixed bug MAY be skipped with a `Known bug:` reason; remove the skip together with the fix.
-- Native integration tests carry `[Trait("Category", "Integration")]`. X11 tests need a display (`DISPLAY`, Xvfb in CI) and draw only off-screen override-redirect windows; they skip under rootless Xwayland (Wayland desktops), which the X11 capture backend does not target.
+- Native integration tests carry `[Trait("Category", "Integration")]`. X11 tests need a display (`DISPLAY`, Xvfb in CI). Capture tests draw only off-screen override-redirect windows and skip under rootless Xwayland (Wayland desktops), which the X11 capture backend does not target; the keyboard layout test only reads the server keymap and runs there too.
 
 ---
 
