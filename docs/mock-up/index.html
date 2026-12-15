@@ -140,7 +140,7 @@
             <li>Each row shows <code>ShortWindowTitle</code> and, in gray on the right, the process name (truncated first when space runs out). Rows cannot be selected.</li>
             <li>A left click on a row activates its window, exactly like a click on its preview (that row then becomes the highlighted one; "Hide active preview" applies too). The pointer becomes a hand over the rows.</li>
             <li>The row of the active window has a translucent background in the "Highlight color" (25% opacity), like the border of its preview; the text does not move. It follows the highlighted preview (click on a preview or keybind).</li>
-            <li>When no window matches the filters, the list is replaced by a short explanation and an "Open filters" link that opens Settings › Filters.</li>
+            <li>Once the first window list has been read, when no window matches the filters, the list is replaced by a short explanation and an "Open filters" link that opens Settings › Filters. It is not shown while the first list is loading, so the window does not open tall and shrink.</li>
             <li>"Bring preview here" moves the preview of that window to the right of the main window, top-aligned (to the left when the right side lacks room, always inside the screen), and raises it above other windows, so a lost preview can be found and placed again. A preview hidden by "Hide active preview" is shown again; activating its window again hides it again.</li>
             <li>Right-clicking a row also opens the same actions as a preview: "Add to blacklist" (adds the full title to Settings › Filters › Hidden windows), "Add to temp blacklist" (hides the window until Window Switcher restarts) and "Rename window".</li>
             <li>"Settings" is a top-level menu item without a submenu: it opens the <a href="#settings">Settings</a> window on the last page used.</li>
@@ -193,7 +193,7 @@
             <li>The label sits 2 px inside the top-left corner (clear of the active border) on a translucent dark background (black at 65% opacity, small rounded bottom-right corner) so it stays legible on light or same-colored captures; a long title is cut with an ellipsis. On Linux the capture fills the whole preview under the label; on Windows, where the DWM thumbnail is drawn by the system over the window, a 12 px band stays above the capture for the label. The sample in Settings › Previews › Appearance shows the same label.</li>
             <li>A 2 px border in the "Highlight color" (<code>#E3008C</code> by default) surrounds the preview of the active window; a 4 px yellow border marks a pending capture selection (<code>PendingSelectionBorderBrush</code>).</li>
             <li>A preview without a saved position opens in the first free slot of a grid filled row by row from the top-left corner of the primary screen's working area (16 px margin, 8 px gap), so new previews never open on top of each other. The slot is freed when the preview closes; once a preview is moved, its saved position is used instead.</li>
-            <li>Left click activates the window; dragging moves the preview (when "Move windows" is on); right click opens the context menu above. "Reset preview stream" only appears when the capture selection can be reset.</li>
+            <li>Left click activates the window; dragging moves the preview (when "Drag previews" is on); right click opens the context menu above. "Reset preview stream" only appears when the capture selection can be reset.</li>
         </ul>
     </section>
 

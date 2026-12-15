@@ -4,7 +4,7 @@ The normative rules (levels, privacy, Sentry free tier) are in [`AGENTS.md`](../
 
 ## Serilog
 
-Configured once in `src/WindowSwitcher/Hosting/AppLogging.cs`, called first in `Program.Main`.
+Configured once in `src/WindowSwitcher/Hosting/AppLogging.cs`, called in `Program.Main` right after the single-instance check, before any service is resolved.
 
 | Aspect | Value |
 | --- | --- |

@@ -64,7 +64,7 @@ The images in this README are generated from the HTML/CSS interface mock-up in [
 
 | Platform | Window discovery and control | Preview technology | Global shortcuts | Status |
 | --- | --- | --- | --- | --- |
-| Windows | Native Windows APIs | DWM thumbnails | Low-level keyboard hook | Supported |
+| Windows | Native Windows APIs | DWM thumbnails | Low-level keyboard hook + registered hotkeys | Supported |
 | Linux on X11 | Native EWMH | XComposite/XDamage | evdev + `uinput`; permissions required | Supported |
 | Linux on Wayland (KDE Plasma) | Native EWMH for XWayland windows; KWin scripts for native Wayland windows | PipeWire through the XDG ScreenCast portal | evdev + `uinput`; permissions required | Supported |
 | Linux on Wayland (other desktops) | Native EWMH; **XWayland windows only** | PipeWire through the XDG ScreenCast portal | evdev + `uinput`; permissions required | Partially supported |
@@ -242,14 +242,12 @@ On Wayland, EWMH can enumerate only XWayland windows. On KDE Plasma, native Wayl
 
 ### Linux preview rendering
 
-PipeWire previews attempt to import DMA-BUF frames directly into EGL for zero-copy GPU rendering.
-This path requires Avalonia to start with its EGL/X11 renderer and a compatible EGL driver. Set
-`EGL_PLATFORM=x11` in the launcher or development run configuration **before** starting the
-process. Window Switcher does not restart itself or create a child process to apply this setting.
-
-If EGL or DMA-BUF import is unavailable, the application remains usable and automatically falls
-back to CPU-backed preview frames. This fallback affects the transfer path, not the uniform 20 FPS
-target.
+PipeWire previews can import DMA-BUF frames directly into EGL for zero-copy GPU rendering, but
+this path needs Avalonia's EGL renderer. Under a Wayland session, Window Switcher currently forces
+the GLX renderer to work around a KDE Plasma bug (529446) that can disconnect Xwayland when a menu
+opens. Wayland previews therefore use CPU-backed frames, and `EGL_PLATFORM=x11` has no effect
+there. The application remains fully usable on the CPU path; the uniform 20 FPS target is
+unchanged.
 
 ### Linux build dependencies
 
@@ -338,7 +336,7 @@ The `SentryDsn` value in `config.json` can redirect events for a custom build, b
 
 ### Local logs
 
-Window Switcher writes a rolling log file on the local machine. It is never uploaded; attach it to an issue yourself when reporting a problem. Use **File > Open logs folder** to open the log folder (**File > Open config** opens the folder that contains `config.json`).
+Window Switcher writes a rolling log file on the local machine. It is never uploaded; attach it to an issue yourself when reporting a problem. Use **File > Open logs folder** to open the log folder (**File > Open config folder** opens the folder that contains `config.json`).
 
 | Platform | Folder |
 | --- | --- |
@@ -378,7 +376,7 @@ On Windows, the equivalent packaging option is:
 2. Check that the window title contains that entry and is not an exact blacklist match.
 3. On Linux, confirm that the desktop window manager exposes the EWMH `_NET_CLIENT_LIST` property and that the target is an X11 or XWayland window.
 4. On Wayland outside KDE Plasma, confirm that the target application is using XWayland. Native Wayland windows are only discoverable on KDE Plasma.
-5. On KDE Plasma, open `Settings > About` and check that the `window-control` line under **Dependency status** includes `KWin script`. If it does not, confirm that `XDG_CURRENT_DESKTOP` contains `KDE` in the environment that launches Window Switcher. If it does, open `File > Open logs` and look for `KWin window watcher started`; KWin script warnings in the log explain why the watcher could not start (for example, `XDG_RUNTIME_DIR` not set).
+5. On KDE Plasma, open `Settings > About` and check that the `window-control` line under **Dependency status** includes `KWin script`. If it does not, confirm that `XDG_CURRENT_DESKTOP` contains `KDE` in the environment that launches Window Switcher. If it does, open `File > Open logs folder` and look for `KWin window watcher started`; KWin script warnings in the log explain why the watcher could not start (for example, `XDG_RUNTIME_DIR` not set).
 
 ### A preview is blank or unavailable
 
@@ -422,17 +420,6 @@ cd Window-Switcher
 dotnet restore Window-Switcher.slnx
 dotnet run --project src/WindowSwitcher/WindowSwitcher.csproj
 ```
-
-On Linux, launch with EGL selected before process startup to enable the PipeWire DMA-BUF
-zero-copy path:
-
-```bash
-EGL_PLATFORM=x11 dotnet run --project src/WindowSwitcher/WindowSwitcher.csproj
-```
-
-For Rider, add `EGL_PLATFORM=x11` to the **Environment variables** field of the WindowSwitcher
-Run/Debug configuration. The application uses a normal single-process startup and does not alter
-the IDE diagnostics or debugger environment.
 
 The standard source build includes Sentry. Add `-p:EnableSentryTelemetry=false` to the `dotnet restore`, `build`, or `run` command when a Sentry-free build is required.
 

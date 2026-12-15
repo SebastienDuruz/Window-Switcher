@@ -99,7 +99,7 @@ Outside the container: `ConfigFileAccessor` (static `GetInstance()`), `StaticDat
 
 Closing the main window quits the application (the tray "Exit" item calls `MainWindow.Close()`).
 
-1. `MainWindow.OnClosing`: sets `StaticData.AppClosing = true` (utility windows then really close instead of hiding), cancels the update notification, unsubscribes events, closes the settings and rename windows, closes every floating preview (`FloatingWindowRegistry.CloseAll`, which persists their layout), writes user settings, disposes the coordinator and view models.
+1. Because `MainWindow` uses `ClosingBehavior="OwnerAndChildWindows"`, Avalonia first asks owned windows (the settings window when it was shown with the main window as owner) to close with `WindowCloseReason.OwnerWindowClosing`; `UtilityWindowService` lets them close, so the main window closes on the first click. `MainWindow.OnClosing` then sets `StaticData.AppClosing = true` (the remaining utility windows and floating previews really close), cancels the update notification, unsubscribes events and disposes `FloatingPreviewCoordinator`, closes the settings and rename windows, disposes the missing-dependency notification, closes every floating preview (`FloatingWindowRegistry.CloseAll`, which persists their layout), writes user settings, and disposes `WindowListViewModel`.
 2. `App.OnDesktopExit` (`async void`), in this order:
    1. cancel the keyboard pipeline token;
    2. `IGlobalWindowKeybindRuntimeService.StopAsync()`;
@@ -111,4 +111,4 @@ Keep telemetry shutdown before container disposal, and stop failures at `Debug` 
 
 ## Tests
 
-`Hosting/PlatformServiceCollectionExtensionsTests.cs` (shared instances, Linux dependency status lines), `AppExceptionTests.cs` (Sentry builds only), `NoOpAppTelemetryTests.cs`.
+`Hosting/PlatformServiceCollectionExtensionsTests.cs` (shared instances, Linux dependency status lines), `SentryAppTelemetryTests` in `AppExceptionTests.cs` (Sentry builds only), `NoOpAppTelemetryTests.cs`.

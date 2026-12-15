@@ -12,7 +12,7 @@ flowchart LR
     L -->|"ProcessEvent (sync)"| F["GlobalWindowKeybindRuntimeService<br/>(IKeyboardInputFilter)"]
     F -->|Forward / Consume| L
     F -->|match| A[IWindowKeybindActivator]
-    A --> W[WinAccessorBase.TryActivateWindowAsync]
+    A --> W[WinAccessorBase.TryActivateWindowFromKeybindAsync]
     A -->|WindowActivated| C[FloatingPreviewCoordinator]
     M[IWindowKeybindManager] -->|BindingsChanged| F
     M <--> CFG[(config.json<br/>WindowKeybindTargets)]
@@ -31,11 +31,13 @@ flowchart LR
 | `WindowKeybindActivator` | `K/Services/` | Executes a target; cycle order; tracks the last activated client; `WindowActivated`. |
 | `KeyCombination`, `KeybindPrimaryKey`, `KeyCombinationParser` | `K/Models/`, `K/Utilities/` | Shortcut model and string format. |
 | `KeybindCatalogBuilder`, `KeybindCatalog`, `KeybindFilterCatalogSnapshot` | `K/Utilities/`, `K/Models/`, `K/Runtime/` | Normalized lookup tables. |
+| `INativeHotkeySource` (internal) | `K/Abstractions/` | Implemented by `WindowsGlobalKeyboardListener`: registers shortcuts with `RegisterHotKey` and raises `HotkeyPressed` from `WM_HOTKEY`. Its presence makes the runtime create the single-reader activation queue. |
+| `WindowsHotkeyMapper` | `K/Listeners/Windows/` | `KeyCombination` → `RegisterHotKey` modifiers and virtual key (`TryMap`). |
 | `IKeyboardLayout`, `KeyboardPosition`, `RuntimeKeyboardLayoutFactory` | `K/Abstractions/`, `K/Models/`, `K/Factories/` | Names a physical key position after the active layout (see [Keyboard layouts](#keyboard-layouts)). One shared singleton. |
 
 ## Startup order
 
-`App.StartGlobalKeyboardPipelineAsync` (not awaited) starts the runtime service first (it attaches itself as `listener.InputFilter` and pushes native hotkeys), then the keyboard service (starts the OS listener). The filter must be in place before the first event. The result goes to `IGlobalKeyboardStartupStatusService` (`ReportStarted` / `ReportStartupFailure`); it is only set at startup and is not updated if Linux access changes later. On exit: cancel, stop the runtime, stop the keyboard service.
+`App.StartGlobalKeyboardPipelineAsync` (not awaited) starts the runtime service first (it attaches itself as `listener.InputFilter` and pushes native hotkeys), then the keyboard service (starts the OS listener). While the runtime runs, every `BindingsChanged` pushes the new combinations to `INativeHotkeySource.SetHotkeys`; `StopAsync` clears them with `SetHotkeys([])` and returns a task that completes when the Windows activation queue has stopped. The filter must be in place before the first event. The result goes to `IGlobalKeyboardStartupStatusService` (`ReportStarted` / `ReportStartupFailure`); it is only set at startup and is not updated if Linux access changes later. On exit: cancel, stop the runtime, stop the keyboard service.
 
 ## Filter rules (`GlobalWindowKeybindRuntimeService.ProcessEvent`)
 
@@ -56,7 +58,7 @@ flowchart LR
 
 - A background thread `WindowSwitcher-GlobalKeyboardHook` installs `WH_KEYBOARD_LL` and runs a message loop (`WM_HOTKEY` → hotkey pressed; `WM_APP+1` → re-apply hotkeys; `WM_QUIT` to stop).
 - Hook callback: build the event (key down/up, repeat detection, extended flag), ask the filter, raise `KeyEvent`, return 1 to swallow on Consume. Exceptions pass the key through. **Injected events (`LLKHF_INJECTED`) are ignored.**
-- `INativeHotkeySource.SetHotkeys` registers every combination with `RegisterHotKey(..., MOD_NOREPEAT)`; combinations the system refuses stay on the hook path. `WindowsHotkeyMapper.ToVirtualKeyCode` returns 0 (hook only) for Enter, NumPadEnter, NumPadDecimal and PrintScreen, whose virtual key is ambiguous.
+- `INativeHotkeySource.SetHotkeys` stores the combinations and posts `WM_APP+1`; the hook thread (whose message queue exists once `PeekMessage` ran) unregisters every hotkey, then registers each combination as a thread hotkey with `RegisterHotKey(IntPtr.Zero, id, modifiers | MOD_NOREPEAT, vk)`. Combinations the system refuses stay on the hook path; their number is logged at Information, never the combinations. `WindowsHotkeyMapper.TryMap` returns `false` (hook only) for Enter, NumPadEnter, NumPadDecimal and PrintScreen, whose virtual key is ambiguous. `IsHotkeyRegistered` reads a `FrozenSet` published with `Volatile.Write`; a `WM_HOTKEY` whose id is no longer registered is ignored.
 - `KeyCode = "VK_XX"`; `KeyName` from `GetKeyNameText`.
 
 ## Linux listener
@@ -88,7 +90,7 @@ A client binding is keyed on process **and exact title**: if the title changes, 
 - **Cycle candidates** re-apply the filters from `config.json`: title contains a whitelist entry, title not equal to a blacklist entry (the temporary blacklist is not applied here). The order is kept stable across cycles (`_cycleOrderWindowIds`), new windows appended.
 - **Anchor** for next/previous: the OS foreground window (Windows only), else the last activated client, else first/last.
 - **Active client** (`_lastActivatedClientId`) is updated after each successful activation and by `NotifyWindowActivated` (called by `FloatingPreviewCoordinator` when the user activates from a preview or the main list). "Focus active client" uses only this value.
-- `WindowActivated` is raised after every success; `FloatingPreviewCoordinator` marshals it to the UI thread to move the highlight and apply "Hide active preview".
+- `WindowActivated` is raised after every success (on Windows, success means the foreground was confirmed within 200 ms; a late or superseded confirmation updates neither the active client nor the highlight); `FloatingPreviewCoordinator` marshals it to the UI thread to move the highlight and apply "Hide active preview".
 - Windows routes ordinary keys to its current foreground input queue, including while a switch is pending or after a refusal. The shortcut service forwards those keys immediately.
 
 ## Persistence
@@ -122,7 +124,7 @@ String format (`KeyCombinationParser`): tokens joined by `+`, canonical order `C
 
 1. One row per target (`RefreshTargets` when the page is shown; client rows come from the main list's current windows).
 2. "+" → `BeginCapture` (one row at a time).
-3. `SettingsWindow.WindowKeyDown` forwards keys only on the Keybinds page → `AvaloniaKeybindCaptureMapper.Create` with the shared `IKeyboardLayout` (modifier-only keys rejected) → `TryCaptureKey`. The Avalonia `PhysicalKey` gives the position, which the layout names exactly as the listener does (see [Keyboard layouts](#keyboard-layouts)); a position the layout cannot name is rejected as unsupported. Only without a position (virtual input) does capture fall back to Avalonia `Key`, which already follows the layout.
+3. `SettingsWindow.WindowKeyDown` forwards keys only on the Keybinds page → `AvaloniaKeybindCaptureMapper.Create` with the shared `IKeyboardLayout` (modifier-only keys rejected) → `TryCaptureKey`. The Avalonia `PhysicalKey` gives the position, which the layout names exactly as the listener does (see [Keyboard layouts](#keyboard-layouts)); a position the layout cannot name is rejected as unsupported. Capture falls back to Avalonia `Key`, which already follows the layout, only when there is no position (virtual input) or the position has no `KeybindPrimaryKey` alias.
 4. Save → `WindowKeybindManager.AddShortcut`; errors (duplicate, conflict) are shown in the status line and capture stays open.
 5. ✕ on a chip → `RemoveShortcut`.
 6. Banner from `IGlobalKeyboardStartupStatusService`: Linux input access denied (with `sudo usermod -aG input "$USER"`) or generic failure.
@@ -173,7 +175,7 @@ Mapping tables must stay consistent; `KeyMappingConsistencyTests`, `WindowsHotke
 1. `K/Models/KeybindPrimaryKey.cs`: add the member in its group without breaking contiguous ranges (A–Z, D0–D9, F1–F24, NumPad0–9). Never rename members (stored by name).
 2. `K/Utilities/KeyCombinationParser.cs`: `ToPrimaryDisplayToken` and `PrimaryKeyAliases` (Avalonia `PhysicalKey`/`Key` names). The display token must parse back to the same key.
 3. `K/Runtime/GlobalKeyEventKeyResolver.cs`: `ResolveLinuxPrimaryKey` (add to `InputEventsCore/Models/KeyCode.cs` if needed) and `TryResolveWindowsPrimaryKey`; add `InlineData` rows with codes from the kernel headers and Microsoft's VK table.
-4. `K/Listeners/Windows/WindowsHotkeyMapper.ToVirtualKeyCode` (return 0 for an ambiguous VK and list it in `KeysWithoutUniqueVirtualKey`).
+4. `K/Listeners/Windows/WindowsHotkeyMapper` (`ToVirtualKeyCode`: return 0 for an ambiguous VK, so `TryMap` leaves it to the hook, and list it in `WindowsHotkeyMapperTests.KeysWithoutUniqueVirtualKey`).
 5. Make sure an Avalonia `PhysicalKey` maps to it (alias if needed), and an Avalonia `Key` for the capture fallback. Do not make the Linux resolver accept Avalonia names.
 6. If its key depends on the layout, add its position and scan code to `K/Layouts/KeyboardLayoutPositions` and, for a punctuation sign, its keysym to `KeyboardLayoutTable.Punctuation`.
 
@@ -181,7 +183,7 @@ Mapping tables must stay consistent; `KeyMappingConsistencyTests`, `WindowsHotke
 
 1. Implement `IGlobalKeyboardListener` like the existing ones: no-op start/stop when already in that state, call `InputFilter?.ProcessEvent` **synchronously** before delivering each key, treat filter exceptions as Forward, swallow on Consume, raise `KeyEvent` with per-subscriber isolation, call `InputFilter.Reset()` when key-ups may be lost.
 2. Add `GlobalKeyboardEventMapper.FromXxx` with a new `Platform` string and the matching branch in `GlobalKeyEventKeyResolver.TryResolve`.
-3. Optionally implement `INativeHotkeySource`.
+3. Optionally implement `INativeHotkeySource` (internal). Its presence makes the runtime route matches through the single-reader activation queue, cancelled on stop; without it, each match starts `ActivateTargetAsync` without cancellation.
 4. Register it in `RuntimeGlobalKeyboardListenerFactory` and the OS guard in `PlatformServiceCollectionExtensions`.
 5. Map permission exceptions in `GlobalKeyboardStartupStatusService.ReportStartupFailure` (new `GlobalKeyboardStartupIssueKind`, title in `KeybindSettingsViewModel`).
 6. Tests: `RuntimeGlobalKeyboardListenerFactoryTests` and reachability tests like `KeyMappingConsistencyTests`.

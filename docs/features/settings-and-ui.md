@@ -9,7 +9,7 @@ DI is used only for platform and Lib services. **View models and windows are bui
 | Window / page | DataContext | Built in | Main dependencies |
 | --- | --- | --- | --- |
 | `Windows/MainWindow.axaml` | `MainWindowViewModel` | `App.OnFrameworkInitializationCompleted` | `WindowListViewModel(IWindowSnapshotProvider, IWindowFilterSettingsProvider, IViewModelDispatcher)`, command delegates implemented in `MainWindow` |
-| `Windows/SettingsWindow.axaml` (sidebar `ListBox` + `Carousel`, both bound to `SelectedPageIndex`) | `SettingsWindowViewModel` | `MainWindow.CreateSettingsWindow` | `SettingsViewModel`, `FiltersViewModel`, `KeybindSettingsViewModel`, `AppInfoViewModel`, `SettingsResetActions`, `confirm` delegate |
+| `Windows/SettingsWindow.axaml` (sidebar `ListBox` + `Carousel`, both bound to `SelectedPageIndex`) | `SettingsWindowViewModel` | `MainWindow.CreateSettingsWindow` | `SettingsViewModel`, `FiltersViewModel`, `KeybindSettingsViewModel`, `IKeyboardLayout` (shortcut capture), `AppInfoViewModel`, `SettingsResetActions`; the window builds `SettingsWindowViewModel` with its own `confirm` and page-shown callbacks |
 | `Windows/Settings/GeneralSettingsPage.axaml`, `PreviewSettingsPage.axaml` | inherit `SettingsWindowViewModel`; bind `Settings.X` | — | `SettingsViewModel(ISettingsRepository, applyAction, applyPreviewHighlightColor)` |
 | `Windows/Settings/FilterSettingsPage.axaml` (+ `PrefixListEditor`) | `FiltersViewModel` | `MainWindow` | two `PrefixListViewModel(PrefixListService)` |
 | `Windows/Settings/KeybindSettingsPage.axaml` | `KeybindSettingsViewModel` | `CreateSettingsWindow` | see [Global keybinds](global-keybinds.md#settings-ui) |
@@ -21,7 +21,7 @@ DI is used only for platform and Lib services. **View models and windows are bui
 Supporting pieces:
 
 - `IViewModelDispatcher` (`ViewModels/Abstractions/`) with `AvaloniaViewModelDispatcher` (`InvokeAsync` at `Background` priority) in production and `ImmediateViewModelDispatcher` in tests.
-- `UtilityWindowService.HandleClosing` (`Windows/Services/`): settings and rename windows hide instead of closing, unless `StaticData.AppClosing` or the owner is closing.
+- `UtilityWindowService.HandleClosing` (`Windows/Services/`): settings and rename windows hide instead of closing, unless `StaticData.AppClosing` is set or the close reason is `WindowCloseReason.OwnerWindowClosing` (the settings window when it is owned by the main window; the rename window is never owned). Canceling an owner-triggered close would cancel the main window's close too.
 - `SettingsPage` enum (`ViewModels/SettingsPage.cs`): `General = 0, Previews = 1, Filters = 2, Keybinds = 3, About = 4` — the value **is** the sidebar and carousel index.
 - `SettingsWindow.OnPageShown`: Keybinds → `RefreshTargets()`; About → `Refresh()` + update check (throttled to 5 min). Entry points: `ShowPage(page, owner)`, `ShowLastPage(owner)`.
 

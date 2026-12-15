@@ -68,7 +68,7 @@ flowchart TB
 | `Graphics/` | `LinuxEglPlatformConfigurator` (EGL selection) | [Preview capture](../features/preview-capture.md) |
 | `Interop/` | `User32Functions`, `Kernel32Functions`, `DwmFunctions` | — |
 
-Other Lib folders: `Data/Updates/` (GitHub and Store update services), `Data/Diagnostics/Logging/` (`RepeatedLogEventFilter`), `Data/StaticData.cs` (paths and global flags), `Models/` (config and command contracts).
+Other Lib folders: `Data/Updates/` (GitHub and Store update services), `Data/Diagnostics/Logging/` (`RepeatedLogEventFilter`), `Data/StaticData.cs` (paths and global flags), `Models/` (config, preview request, platform info and update result records).
 
 > `AGENTS.md` says OS-specific code must live in `Data/Platform/WindowAccess`; in practice it lives under `Data/Platform/` as a whole (keybinds, policies, interop are siblings of `WindowAccess`). Keep new OS code under `Data/Platform/` next to the subsystem it belongs to.
 
@@ -79,8 +79,8 @@ Other Lib folders: `Data/Updates/` (GitHub and Store update services), `Data/Dia
 | `ConfigFileAccessor` | process-wide `Lazy` singleton (not in DI) | `ConfigFileAccessor.GetInstance()` | Reads, normalizes, and atomically writes `config.json`. |
 | `WinAccessorBase` | DI singleton | `RuntimeWinAccessorFactory` | Lists, activates, renames windows. |
 | `IPreviewFrameProvider` | DI singleton | `RuntimePreviewFrameProviderFactory` | Streams preview frames on Linux (no-op on Windows, which uses DWM thumbnails). |
-| `IGlobalKeyboardListener` / `IGlobalKeyboardService` | DI singletons | `RuntimeGlobalKeyboardListenerFactory` | System-wide key events and interception. |
-| `IKeyboardLayout` | DI singleton | `RuntimeKeyboardLayoutFactory` | Names key positions after the active layout, for shortcut capture and the Linux listener. |
+| `IGlobalKeyboardListener` / `IGlobalKeyboardService` | DI singletons | listener: `RuntimeGlobalKeyboardListenerFactory`; service: DI (`GlobalKeyboardService`) | System-wide key events and interception. |
+| `IKeyboardLayout` | DI singleton | `RuntimeKeyboardLayoutFactory` | Names key positions after the active layout, for shortcut capture and the runtime's resolution of Linux key events. |
 | `IGlobalWindowKeybindRuntimeService`, `IWindowKeybindManager`, `IWindowKeybindActivator` | DI singletons | DI | Matches shortcuts and activates targets. |
 | `MainWindow` | app lifetime | `App.OnFrameworkInitializationCompleted` | Hosts the window list and builds every UI service and view model by hand. |
 | `WindowListViewModel` | main window lifetime | `MainWindow` | Polls the accessor every 250 ms and applies filters. |
@@ -100,8 +100,8 @@ Other Lib folders: `Data/Updates/` (GitHub and Store update services), `Data/Dia
 | Thread | What runs there |
 | --- | --- |
 | Avalonia UI thread | Views, view model property changes, `WindowListViewModel.ApplyWindowsWithFilters`, floating window updates. Marshal with `Dispatcher.UIThread` or `IViewModelDispatcher`. |
-| Thread pool | Window list polling (`PeriodicTimer`), accessor native calls, the single-reader Windows shortcut queue, update checks, startup of the keyboard pipeline (`ConfigureAwait(false)`). |
-| Dedicated threads | Windows low-level keyboard hook thread, Linux evdev reader, X11 keyboard layout watcher, PipeWire stream callbacks (native), X11 capture sessions. |
+| Thread pool | Window list polling (`PeriodicTimer`), accessor native calls, the single-reader Windows shortcut queue, Linux evdev reader loops (blocking reads), event processor and reconciliation loop, update checks, startup of the keyboard pipeline (`ConfigureAwait(false)`). |
+| Dedicated threads | Windows low-level keyboard hook thread, X11 keyboard layout watcher (`LongRunning`), PipeWire stream callbacks (native), X11 capture sessions. |
 
 Events raised from background threads (`LinuxDependencies.DependencyMissing`, `IGlobalKeyboardStartupStatusService.StatusChanged`, `IWindowKeybindActivator.WindowActivated`) must be marshalled to the UI thread by their consumer.
 

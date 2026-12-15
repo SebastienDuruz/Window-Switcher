@@ -17,7 +17,7 @@ The `window-control` line shows `KWin script` when the composite accessor is act
 ## Missing Linux dependencies
 
 - `LinuxDependencyRegistry` / static facade `LinuxDependencies` (`Data/Platform/Commands/Dependencies/`): `ReportMissingOnce(name)` raises `DependencyMissing` the first time only, **on the caller's thread**; `GetReportedMissing()`.
-- Reporters: `RuntimePreviewFrameProviderFactory` (PipeWire libraries), other platform components.
+- Reporter: `RuntimePreviewFrameProviderFactory` is currently the only caller (the two PipeWire libraries).
 - `MainWindow` marshals `DependencyMissing` to the UI thread and calls `MissingDependencyNotificationService`, which shows one dialog (text from `DependencyNotificationDialogContent`); names reported before the window existed are shown at startup.
 - Keyboard access problems are reported separately through `IGlobalKeyboardStartupStatusService` (banner on the Keybinds page).
 

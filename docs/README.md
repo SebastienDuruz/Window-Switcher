@@ -26,7 +26,7 @@ This folder describes how Window Switcher is built: architecture, features, and 
 | [Window discovery, filters, activation and renaming](features/window-discovery-and-filters.md) | `WinAccessorBase` and its implementations (Win32, X11/EWMH, KWin, composite), refresh loop, filters, main list commands, rename |
 | [Preview capture](features/preview-capture.md) | DWM thumbnails, X11 capture, PipeWire/portal capture, restore tokens, GPU/CPU frames |
 | [Floating previews](features/floating-previews.md) | Floating window lifecycle, frame display, placement, size modes, interaction, highlight, hide/show |
-| [Global keybinds](features/global-keybinds.md) | Keyboard listeners (Windows hook, Linux evdev/uinput), filter rules, targets, activation, persistence, settings UI |
+| [Global keybinds](features/global-keybinds.md) | Keyboard listeners (Windows hook + `RegisterHotKey`, Linux evdev/uinput), keyboard layouts, filter rules, targets, activation, persistence, settings UI |
 | [Settings and UI](features/settings-and-ui.md) | Window/view model map, settings reference, resets, main window, theming, mock-up |
 | [Diagnostics and updates](features/diagnostics-and-updates.md) | About page data, missing dependency reporting, update services |
 | **Development** | |
