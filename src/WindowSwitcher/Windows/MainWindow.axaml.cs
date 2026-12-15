@@ -99,8 +99,6 @@ public partial class MainWindow : Window, IFloatingWindowHost
             ViewModel,
             openSettings: () => SettingsWindow.ShowLastPage(this),
             openFilters: () => SettingsWindow.ShowPage(SettingsPage.Filters, this),
-            openConfigFolder: () => OpenFolder(StaticData.DataFolder),
-            openLogsFolder: () => OpenFolder(StaticData.LogFolder),
             addToBlacklist: value => AddToBlacklist(value ?? string.Empty),
             addToTemporaryBlacklist: value => AddToTempBlacklist(value ?? string.Empty),
             renameWindow: windowId => RenameWindowTitleAsync(windowId ?? string.Empty),
@@ -247,6 +245,7 @@ public partial class MainWindow : Window, IFloatingWindowHost
             Filters,
             keybinds,
             AppServiceProvider.GetRequiredService<IKeyboardLayout>(),
+            new FilesViewModel(StaticData.LogFolder, StaticData.DataFolder, OpenFolder),
             about,
             new SettingsResetActions(
                 ResetPreviewLayout,

@@ -12,16 +12,12 @@ public sealed class MainWindowViewModelTests
     {
         int openSettings = 0;
         int openFilters = 0;
-        int openConfigFolder = 0;
-        int openLogsFolder = 0;
         string? blacklisted = null;
         string? tempBlacklisted = null;
 
         var sut = CreateSut(
             () => openSettings++,
             () => openFilters++,
-            () => openConfigFolder++,
-            () => openLogsFolder++,
             value => blacklisted = value,
             value => tempBlacklisted = value,
             _ => Task.CompletedTask
@@ -29,13 +25,9 @@ public sealed class MainWindowViewModelTests
 
         sut.OpenSettingsCommand.Execute(null);
         sut.OpenFiltersCommand.Execute(null);
-        sut.OpenConfigFolderCommand.Execute(null);
-        sut.OpenLogsFolderCommand.Execute(null);
 
         Assert.Equal(1, openSettings);
         Assert.Equal(1, openFilters);
-        Assert.Equal(1, openConfigFolder);
-        Assert.Equal(1, openLogsFolder);
 
         sut.AddToBlacklistCommand.Execute("Some Window");
         sut.AddToTemporaryBlacklistCommand.Execute("window-42");
@@ -107,8 +99,6 @@ public sealed class MainWindowViewModelTests
     private static MainWindowViewModel CreateSut(
         Action? openSettings = null,
         Action? openFilters = null,
-        Action? openConfigFolder = null,
-        Action? openLogsFolder = null,
         Action<string?>? addToBlacklist = null,
         Action<string?>? addToTemporaryBlacklist = null,
         Func<string?, Task>? renameWindow = null,
@@ -128,8 +118,6 @@ public sealed class MainWindowViewModelTests
             windowList,
             openSettings ?? (() => { }),
             openFilters ?? (() => { }),
-            openConfigFolder ?? (() => { }),
-            openLogsFolder ?? (() => { }),
             addToBlacklist ?? (_ => { }),
             addToTemporaryBlacklist ?? (_ => { }),
             renameWindow ?? (_ => Task.CompletedTask),

@@ -1,0 +1,53 @@
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewModels="clr-namespace:WindowSwitcher.ViewModels"
+    x:Class="WindowSwitcher.Windows.Settings.FilesSettingsPage"
+    x:DataType="viewModels:FilesViewModel"
+>
+    <StackPanel>
+        <TextBlock Classes="settings-page-title" Text="Files" />
+
+        <StackPanel Classes="settings-group">
+            <Border Classes="settings-card">
+                <StackPanel>
+                    <Border Classes="settings-row">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Logs folder" />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="{Binding LogsFolder}"
+                                />
+                            </StackPanel>
+                            <Button
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Content="Open"
+                                Command="{Binding OpenLogsFolderCommand}"
+                            />
+                        </Grid>
+                    </Border>
+                    <Border Classes="settings-divider" />
+                    <Border Classes="settings-row">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Config folder" />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="{Binding ConfigFolder}"
+                                />
+                            </StackPanel>
+                            <Button
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Content="Open"
+                                Command="{Binding OpenConfigFolderCommand}"
+                            />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>

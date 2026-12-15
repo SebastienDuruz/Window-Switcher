@@ -159,7 +159,7 @@ Defined in `App/ViewModels/MainWindowViewModel.cs`; each command wraps a delegat
 | `AddToBlacklistCommand` | context menu (passes the title) | `WindowBlacklistCoordinator.AddToBlacklist` |
 | `AddToTemporaryBlacklistCommand` | context menu (passes the id) | `WindowBlacklistCoordinator.AddToTemporaryBlacklist` |
 | `RenameWindowCommand` | context menu (passes the id) | `MainWindow.RenameWindowTitleAsync` |
-| `OpenSettingsCommand`, `OpenFiltersCommand`, `OpenConfigFolderCommand`, `OpenLogsFolderCommand` | menu / empty-state link | see [Settings and UI](settings-and-ui.md) |
+| `OpenSettingsCommand`, `OpenFiltersCommand` | menu / empty-state link | see [Settings and UI](settings-and-ui.md) |
 
 The context menu is built in code (`MainWindow.CreateWindowListContextMenu`, items via `CreateWindowListMenuItem` and `App/Controls/ContextMenuCommand.cs`). It reads `container.DataContext as WindowConfig` **at click time**, because list containers are recycled. The preview context menu (`FloatingWindow.axaml.cs`) repeats blacklist, temporary blacklist and rename through `IFloatingWindowHost`, and adds "Reset preview stream".
 

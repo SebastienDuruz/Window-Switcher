@@ -33,6 +33,7 @@
                 <ListBoxItem Content="Previews" />
                 <ListBoxItem Content="Filters" />
                 <ListBoxItem Content="Keybinds" />
+                <ListBoxItem Content="Files" />
                 <ListBoxItem Content="About" />
             </ListBox>
         </Border>
@@ -49,6 +50,9 @@
             </ScrollViewer>
             <ScrollViewer>
                 <settings:KeybindSettingsPage x:Name="KeybindsPage" Margin="14,10,14,14" />
+            </ScrollViewer>
+            <ScrollViewer>
+                <settings:FilesSettingsPage x:Name="FilesPage" Margin="14,10,14,14" />
             </ScrollViewer>
             <ScrollViewer>
                 <settings:AboutSettingsPage x:Name="AboutPage" Margin="14,10,14,14" />

@@ -20,8 +20,6 @@ public sealed class MainWindowViewModel
     /// Activates the window whose id is the command parameter, like a click on its preview.
     /// </summary>
     public IAsyncRelayCommand<string> ActivateWindowCommand { get; }
-    public IRelayCommand OpenConfigFolderCommand { get; }
-    public IRelayCommand OpenLogsFolderCommand { get; }
     public IRelayCommand<string> AddToBlacklistCommand { get; }
     public IRelayCommand<string> AddToTemporaryBlacklistCommand { get; }
     public IAsyncRelayCommand<string> RenameWindowCommand { get; }
@@ -36,8 +34,6 @@ public sealed class MainWindowViewModel
         WindowListViewModel windowList,
         Action openSettings,
         Action openFilters,
-        Action openConfigFolder,
-        Action openLogsFolder,
         Action<string?> addToBlacklist,
         Action<string?> addToTemporaryBlacklist,
         Func<string?, Task> renameWindow,
@@ -48,8 +44,6 @@ public sealed class MainWindowViewModel
         ArgumentNullException.ThrowIfNull(windowList);
         ArgumentNullException.ThrowIfNull(openSettings);
         ArgumentNullException.ThrowIfNull(openFilters);
-        ArgumentNullException.ThrowIfNull(openConfigFolder);
-        ArgumentNullException.ThrowIfNull(openLogsFolder);
         ArgumentNullException.ThrowIfNull(addToBlacklist);
         ArgumentNullException.ThrowIfNull(addToTemporaryBlacklist);
         ArgumentNullException.ThrowIfNull(renameWindow);
@@ -60,8 +54,6 @@ public sealed class MainWindowViewModel
 
         OpenSettingsCommand = new RelayCommand(openSettings);
         OpenFiltersCommand = new RelayCommand(openFilters);
-        OpenConfigFolderCommand = new RelayCommand(openConfigFolder);
-        OpenLogsFolderCommand = new RelayCommand(openLogsFolder);
         AddToBlacklistCommand = new RelayCommand<string>(addToBlacklist);
         AddToTemporaryBlacklistCommand = new RelayCommand<string>(addToTemporaryBlacklist);
         RenameWindowCommand = new AsyncRelayCommand<string>(renameWindow);

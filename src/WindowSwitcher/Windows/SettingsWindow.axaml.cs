@@ -11,8 +11,8 @@ using WindowSwitcher.Windows.Services;
 namespace WindowSwitcher.Windows;
 
 /// <summary>
-/// Single window for every configuration screen: General, Previews, Filters, Keybinds
-/// and About, reached through a sidebar.
+/// Single window for every configuration screen: General, Previews, Filters, Keybinds,
+/// Files and About, reached through a sidebar.
 /// </summary>
 public partial class SettingsWindow : Window
 {
@@ -27,6 +27,7 @@ public partial class SettingsWindow : Window
         FiltersViewModel filters,
         KeybindSettingsViewModel keybinds,
         IKeyboardLayout keyboardLayout,
+        FilesViewModel files,
         AppInfoViewModel about,
         SettingsResetActions resetActions
     )
@@ -35,6 +36,7 @@ public partial class SettingsWindow : Window
         ArgumentNullException.ThrowIfNull(filters);
         ArgumentNullException.ThrowIfNull(keybinds);
         ArgumentNullException.ThrowIfNull(keyboardLayout);
+        ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(about);
         ArgumentNullException.ThrowIfNull(resetActions);
 
@@ -54,6 +56,7 @@ public partial class SettingsWindow : Window
         DataContext = _viewModel;
         FiltersPage.DataContext = filters;
         KeybindsPage.DataContext = keybinds;
+        FilesPage.DataContext = files;
         AboutPage.DataContext = about;
 
         Closing += OnClosing;
