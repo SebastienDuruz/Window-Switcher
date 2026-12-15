@@ -1,3 +1,4 @@
+using WindowSwitcher.Lib.Data.Platform.Keybinds.Layouts;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Listeners.Linux.InputEventsCore.Models;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Listeners.Windows;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Models;
@@ -39,6 +40,14 @@ public sealed class KeyMappingConsistencyTests
             .ToHashSet();
 
         Assert.Empty(PrimaryKeys.Except(reachable));
+    }
+
+    [Fact]
+    public void LayoutScanCodes_AreTheEvdevCodesOfTheirPositions()
+    {
+        // The layout table serves Linux (evdev) and Windows (scan codes) with the same numbers.
+        foreach ((KeybindPrimaryKey position, int scanCode) in KeyboardLayoutPositions.ScanCodes)
+            Assert.Equal(position, ResolveLinux((ushort)scanCode)?.PrimaryKey);
     }
 
     [Fact]

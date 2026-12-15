@@ -29,6 +29,7 @@ Where decisions are made:
 | Preview policy | `WindowsFloatingPreviewPolicy` (native thumbnail, border) | `LinuxFloatingPreviewPolicy` (frame control, no border) | same | same |
 | Preview GPU path | n/a (DWM) | CPU only | DMA-BUF/EGL when Avalonia runs on EGL, else CPU; under Wayland the app forces GLX, so CPU in practice | same |
 | Global keyboard | `WindowsGlobalKeyboardListener` (`WH_KEYBOARD_LL` + `RegisterHotKey`) | `LinuxGlobalKeyboardListener` (evdev grab + uinput) | same | same |
+| Keyboard layout (shortcut key names) | `WindowsKeyboardLayout` (`MapVirtualKeyEx`, capture only) | `X11KeyboardLayout`, active XKB group | `X11KeyboardLayout` through Xwayland, first XKB group | same |
 | App info | `WindowsPlatformAppInfoProvider` | `LinuxPlatformAppInfoProvider` | same | same |
 | Floating handle tweaks | `WindowsFloatingWindowHandleConfigurator` (hide from Alt+Tab) | no-op | no-op | no-op |
 | Avalonia renderer | Vulkan → AngleEgl → Software | Vulkan/Egl → Glx → Software | Glx → Software (KDE bug 529446) | Glx → Software |

@@ -1,5 +1,6 @@
 using System;
 using Avalonia.Input;
+using WindowSwitcher.Lib.Data.Platform.Keybinds.Abstractions;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Models;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Utilities;
 using WindowSwitcher.ViewModels;
@@ -8,28 +9,18 @@ namespace WindowSwitcher.Windows.Keybinds;
 
 internal static class AvaloniaKeybindCaptureMapper
 {
-    /// <summary>
-    /// Key source that matches the listener of the running platform.
-    /// </summary>
-    public static KeybindCaptureKeySource CurrentPlatformKeySource { get; } =
-        OperatingSystem.IsWindows()
-            ? KeybindCaptureKeySource.LogicalKey
-            : KeybindCaptureKeySource.PhysicalKey;
-
     public static KeybindCaptureResult Create(
         Key key,
         PhysicalKey physicalKey,
-        string? keySymbol,
         KeyModifiers modifiers,
-        KeybindCaptureKeySource keySource
+        IKeyboardLayout keyboardLayout
     )
     {
         return TryCreate(
             key,
             physicalKey,
-            keySymbol,
             modifiers,
-            keySource,
+            keyboardLayout,
             out KeyCombination combination,
             out string message
         )
@@ -40,13 +31,14 @@ internal static class AvaloniaKeybindCaptureMapper
     public static bool TryCreate(
         Key key,
         PhysicalKey physicalKey,
-        string? keySymbol,
         KeyModifiers modifiers,
-        KeybindCaptureKeySource keySource,
+        IKeyboardLayout keyboardLayout,
         out KeyCombination combination,
         out string message
     )
     {
+        ArgumentNullException.ThrowIfNull(keyboardLayout);
+
         combination = new KeyCombination();
         message = string.Empty;
 
@@ -56,11 +48,7 @@ internal static class AvaloniaKeybindCaptureMapper
             return false;
         }
 
-        bool mapped =
-            keySource == KeybindCaptureKeySource.LogicalKey
-                ? TryMapLogicalKey(key, out KeybindPrimaryKey primaryKey)
-                : TryMapPhysicalKey(physicalKey, key, keySymbol, out primaryKey);
-        if (!mapped)
+        if (!TryMapPrimaryKey(key, physicalKey, keyboardLayout, out KeybindPrimaryKey primaryKey))
         {
             message = "Unsupported key. Use any non-modifier keyboard key.";
             return false;
@@ -105,41 +93,32 @@ internal static class AvaloniaKeybindCaptureMapper
     }
 
     /// <summary>
-    /// Reads only the layout key. Falling back to the position or the symbol would name a key
-    /// whose virtual key code belongs to another key on non-US layouts. Both Enter keys give
-    /// <see cref="KeybindPrimaryKey.Enter"/>, because Avalonia does not tell them apart here.
+    /// Names the pressed position through the same layout as the global listeners, so the
+    /// captured key is the one that later triggers the shortcut. Without a position (virtual
+    /// input), Avalonia's key already follows the layout.
     /// </summary>
-    private static bool TryMapLogicalKey(Key logicalKey, out KeybindPrimaryKey primaryKey)
-    {
-        if (
-            logicalKey != Key.None
-            && KeyCombinationParser.TryParsePrimaryToken(logicalKey.ToString(), out primaryKey)
-        )
-            return true;
-
-        primaryKey = KeybindPrimaryKey.None;
-        return false;
-    }
-
-    private static bool TryMapPhysicalKey(
+    private static bool TryMapPrimaryKey(
+        Key key,
         PhysicalKey physicalKey,
-        Key logicalKey,
-        string? keySymbol,
+        IKeyboardLayout keyboardLayout,
         out KeybindPrimaryKey primaryKey
     )
     {
         if (
             physicalKey != PhysicalKey.None
-            && KeyCombinationParser.TryParsePrimaryToken(physicalKey.ToString(), out primaryKey)
+            && KeyCombinationParser.TryParsePrimaryToken(
+                physicalKey.ToString(),
+                out KeybindPrimaryKey position
+            )
         )
-            return true;
-
-        if (KeyCombinationParser.TryParsePrimaryToken(logicalKey.ToString(), out primaryKey))
-            return true;
+        {
+            primaryKey = keyboardLayout.Resolve(new KeyboardPosition(position));
+            return primaryKey != KeybindPrimaryKey.None;
+        }
 
         if (
-            !string.IsNullOrWhiteSpace(keySymbol)
-            && KeyCombinationParser.TryParsePrimaryToken(keySymbol.Trim(), out primaryKey)
+            key != Key.None
+            && KeyCombinationParser.TryParsePrimaryToken(key.ToString(), out primaryKey)
         )
             return true;
 

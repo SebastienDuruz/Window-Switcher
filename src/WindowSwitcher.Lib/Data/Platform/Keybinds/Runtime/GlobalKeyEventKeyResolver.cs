@@ -1,4 +1,6 @@
 using System.Globalization;
+using WindowSwitcher.Lib.Data.Platform.Keybinds.Abstractions;
+using WindowSwitcher.Lib.Data.Platform.Keybinds.Layouts;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Listeners.Linux.InputEventsCore.Models;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Models;
 
@@ -8,12 +10,30 @@ internal static class GlobalKeyEventKeyResolver
 {
     private const int VirtualKeyReturn = 0x0D;
 
+    /// <summary>
+    /// Resolves an event with the US layout.
+    /// </summary>
     public static bool TryResolve(
         GlobalKeyEventArgs keyEvent,
         out ResolvedGlobalKeyEvent resolvedEvent
     )
     {
+        return TryResolve(keyEvent, KeyboardLayoutTable.UsLayout, out resolvedEvent);
+    }
+
+    /// <summary>
+    /// Resolves an event. Linux events carry key positions, named through
+    /// <paramref name="keyboardLayout"/>; Windows events carry virtual key codes, which Windows
+    /// already derived from the active layout.
+    /// </summary>
+    public static bool TryResolve(
+        GlobalKeyEventArgs keyEvent,
+        IKeyboardLayout keyboardLayout,
+        out ResolvedGlobalKeyEvent resolvedEvent
+    )
+    {
         ArgumentNullException.ThrowIfNull(keyEvent);
+        ArgumentNullException.ThrowIfNull(keyboardLayout);
 
         resolvedEvent = default;
 
@@ -21,7 +41,7 @@ internal static class GlobalKeyEventKeyResolver
             return TryResolveWindows(keyEvent, out resolvedEvent);
 
         if (string.Equals(keyEvent.Platform, "Linux", StringComparison.OrdinalIgnoreCase))
-            return TryResolveLinux(keyEvent, out resolvedEvent);
+            return TryResolveLinux(keyEvent, keyboardLayout, out resolvedEvent);
 
         return false;
     }
@@ -82,6 +102,7 @@ internal static class GlobalKeyEventKeyResolver
 
     private static bool TryResolveLinux(
         GlobalKeyEventArgs keyEvent,
+        IKeyboardLayout keyboardLayout,
         out ResolvedGlobalKeyEvent resolvedEvent
     )
     {
@@ -109,7 +130,11 @@ internal static class GlobalKeyEventKeyResolver
             return true;
         }
 
-        KeybindPrimaryKey primaryKey = ResolveLinuxPrimaryKey(keyCode);
+        KeybindPrimaryKey position = ResolveLinuxPrimaryKey(keyCode);
+        if (position == KeybindPrimaryKey.None)
+            return false;
+
+        KeybindPrimaryKey primaryKey = keyboardLayout.Resolve(new KeyboardPosition(position));
         if (primaryKey == KeybindPrimaryKey.None)
             return false;
 
@@ -141,8 +166,9 @@ internal static class GlobalKeyEventKeyResolver
     }
 
     /// <summary>
-    /// Maps evdev key codes to primary keys. The table is explicit so that multimedia keys whose
-    /// names look like keyboard keys (KEY_BACK, for instance) are never mistaken for them.
+    /// Maps evdev key codes to the US names of their positions. The table is explicit so that
+    /// multimedia keys whose names look like keyboard keys (KEY_BACK, for instance) are never
+    /// mistaken for them.
     /// </summary>
     private static KeybindPrimaryKey ResolveLinuxPrimaryKey(KeyCode keyCode)
     {
@@ -259,7 +285,10 @@ internal static class GlobalKeyEventKeyResolver
         );
     }
 
-    private static bool TryResolveWindowsPrimaryKey(
+    /// <summary>
+    /// Maps a virtual key code to its primary key.
+    /// </summary>
+    internal static bool TryResolveWindowsPrimaryKey(
         int virtualKeyCode,
         out KeybindPrimaryKey primaryKey
     )

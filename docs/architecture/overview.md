@@ -80,6 +80,7 @@ Other Lib folders: `Data/Updates/` (GitHub and Store update services), `Data/Dia
 | `WinAccessorBase` | DI singleton | `RuntimeWinAccessorFactory` | Lists, activates, renames windows. |
 | `IPreviewFrameProvider` | DI singleton | `RuntimePreviewFrameProviderFactory` | Streams preview frames on Linux (no-op on Windows, which uses DWM thumbnails). |
 | `IGlobalKeyboardListener` / `IGlobalKeyboardService` | DI singletons | `RuntimeGlobalKeyboardListenerFactory` | System-wide key events and interception. |
+| `IKeyboardLayout` | DI singleton | `RuntimeKeyboardLayoutFactory` | Names key positions after the active layout, for shortcut capture and the Linux listener. |
 | `IGlobalWindowKeybindRuntimeService`, `IWindowKeybindManager`, `IWindowKeybindActivator` | DI singletons | DI | Matches shortcuts and activates targets. |
 | `MainWindow` | app lifetime | `App.OnFrameworkInitializationCompleted` | Hosts the window list and builds every UI service and view model by hand. |
 | `WindowListViewModel` | main window lifetime | `MainWindow` | Polls the accessor every 250 ms and applies filters. |
@@ -100,7 +101,7 @@ Other Lib folders: `Data/Updates/` (GitHub and Store update services), `Data/Dia
 | --- | --- |
 | Avalonia UI thread | Views, view model property changes, `WindowListViewModel.ApplyWindowsWithFilters`, floating window updates. Marshal with `Dispatcher.UIThread` or `IViewModelDispatcher`. |
 | Thread pool | Window list polling (`PeriodicTimer`), accessor native calls, the single-reader Windows shortcut queue, update checks, startup of the keyboard pipeline (`ConfigureAwait(false)`). |
-| Dedicated threads | Windows low-level keyboard hook thread, Linux evdev reader, PipeWire stream callbacks (native), X11 capture sessions. |
+| Dedicated threads | Windows low-level keyboard hook thread, Linux evdev reader, X11 keyboard layout watcher, PipeWire stream callbacks (native), X11 capture sessions. |
 
 Events raised from background threads (`LinuxDependencies.DependencyMissing`, `IGlobalKeyboardStartupStatusService.StatusChanged`, `IWindowKeybindActivator.WindowActivated`) must be marshalled to the UI thread by their consumer.
 
