@@ -126,7 +126,8 @@ public partial class SettingsWindow : Window
             e.Key,
             e.PhysicalKey,
             e.KeySymbol,
-            e.KeyModifiers
+            e.KeyModifiers,
+            AvaloniaKeybindCaptureMapper.CurrentPlatformKeySource
         );
         if (_keybinds.TryCaptureKey(captureResult))
             e.Handled = true;

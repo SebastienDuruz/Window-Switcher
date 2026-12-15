@@ -119,10 +119,23 @@ String format (`KeyCombinationParser`): tokens joined by `+`, canonical order `C
 
 1. One row per target (`RefreshTargets` when the page is shown; client rows come from the main list's current windows).
 2. "+" → `BeginCapture` (one row at a time).
-3. `SettingsWindow.WindowKeyDown` forwards keys only on the Keybinds page → `AvaloniaKeybindCaptureMapper.Create` (physical key first, then `Key`, then `KeySymbol`; modifier-only keys rejected) → `TryCaptureKey`.
+3. `SettingsWindow.WindowKeyDown` forwards keys only on the Keybinds page → `AvaloniaKeybindCaptureMapper.Create` with `CurrentPlatformKeySource` (modifier-only keys rejected) → `TryCaptureKey`. The key source follows what the listener matches (see [Keyboard layouts](#keyboard-layouts)):
+   - Windows (`LogicalKey`): only Avalonia `Key`, which comes from the layout's virtual key code. No fallback, because a position or symbol can name the virtual key code of another key on a non-US layout. Both Enter keys are captured as `Enter`.
+   - Linux and others (`PhysicalKey`): `PhysicalKey` first, then `Key`, then `KeySymbol`.
 4. Save → `WindowKeybindManager.AddShortcut`; errors (duplicate, conflict) are shown in the status line and capture stays open.
 5. ✕ on a chip → `RemoveShortcut`.
 6. Banner from `IGlobalKeyboardStartupStatusService`: Linux input access denied (with `sudo usermod -aG input "$USER"`) or generic failure.
+
+### Keyboard layouts
+
+Capture and listener must name keys the same way, or a shortcut fires on another key than the one pressed during capture.
+
+| Platform | Listener matches | Captured from | Shortcut `Y` on a QWERTZ keyboard |
+| --- | --- | --- | --- |
+| Windows | Virtual key code, which follows the active layout (`RegisterHotKey` and the hook) | `Key` | The key labelled Y |
+| Linux | evdev code, which is a position named after the US layout | `PhysicalKey` | The key labelled Z (US Y position); pressing the key labelled Y is captured and shown as `Z` |
+
+On Windows a shortcut follows the layout: switching layout moves it with the label. On Linux it stays on the same position, and the settings show the US name of that position.
 
 While the runtime is active, capturing a combination already bound triggers that binding (the listener consumes the key), so the conflict message only appears for keys that reach the window.
 
@@ -144,7 +157,7 @@ Mapping tables must stay consistent; `KeyMappingConsistencyTests`, `WindowsHotke
 2. `K/Utilities/KeyCombinationParser.cs`: `ToPrimaryDisplayToken` and `PrimaryKeyAliases` (Avalonia `PhysicalKey`/`Key` names). The display token must parse back to the same key.
 3. `K/Runtime/GlobalKeyEventKeyResolver.cs`: `ResolveLinuxPrimaryKey` (add to `InputEventsCore/Models/KeyCode.cs` if needed) and `TryResolveWindowsPrimaryKey`; add `InlineData` rows with codes from the kernel headers and Microsoft's VK table.
 4. `K/Listeners/Windows/WindowsHotkeyMapper.ToVirtualKeyCode` (return 0 for an ambiguous VK and list it in `KeysWithoutUniqueVirtualKey`).
-5. Make sure an Avalonia `PhysicalKey` maps to it (alias if needed). Do not make the Linux resolver accept Avalonia names.
+5. Make sure an Avalonia `PhysicalKey` (Linux capture) and an Avalonia `Key` (Windows capture) map to it (alias if needed). Do not make the Linux resolver accept Avalonia names.
 
 ### Add a platform listener
 

@@ -1,3 +1,4 @@
+using System;
 using Avalonia.Input;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Models;
 using WindowSwitcher.Lib.Data.Platform.Keybinds.Utilities;
@@ -7,11 +8,20 @@ namespace WindowSwitcher.Windows.Keybinds;
 
 internal static class AvaloniaKeybindCaptureMapper
 {
+    /// <summary>
+    /// Key source that matches the listener of the running platform.
+    /// </summary>
+    public static KeybindCaptureKeySource CurrentPlatformKeySource { get; } =
+        OperatingSystem.IsWindows()
+            ? KeybindCaptureKeySource.LogicalKey
+            : KeybindCaptureKeySource.PhysicalKey;
+
     public static KeybindCaptureResult Create(
         Key key,
         PhysicalKey physicalKey,
         string? keySymbol,
-        KeyModifiers modifiers
+        KeyModifiers modifiers,
+        KeybindCaptureKeySource keySource
     )
     {
         return TryCreate(
@@ -19,6 +29,7 @@ internal static class AvaloniaKeybindCaptureMapper
             physicalKey,
             keySymbol,
             modifiers,
+            keySource,
             out KeyCombination combination,
             out string message
         )
@@ -31,6 +42,7 @@ internal static class AvaloniaKeybindCaptureMapper
         PhysicalKey physicalKey,
         string? keySymbol,
         KeyModifiers modifiers,
+        KeybindCaptureKeySource keySource,
         out KeyCombination combination,
         out string message
     )
@@ -44,7 +56,11 @@ internal static class AvaloniaKeybindCaptureMapper
             return false;
         }
 
-        if (!TryMapPrimaryKey(physicalKey, key, keySymbol, out KeybindPrimaryKey primaryKey))
+        bool mapped =
+            keySource == KeybindCaptureKeySource.LogicalKey
+                ? TryMapLogicalKey(key, out KeybindPrimaryKey primaryKey)
+                : TryMapPhysicalKey(physicalKey, key, keySymbol, out primaryKey);
+        if (!mapped)
         {
             message = "Unsupported key. Use any non-modifier keyboard key.";
             return false;
@@ -88,7 +104,24 @@ internal static class AvaloniaKeybindCaptureMapper
                 or PhysicalKey.MetaRight;
     }
 
-    private static bool TryMapPrimaryKey(
+    /// <summary>
+    /// Reads only the layout key. Falling back to the position or the symbol would name a key
+    /// whose virtual key code belongs to another key on non-US layouts. Both Enter keys give
+    /// <see cref="KeybindPrimaryKey.Enter"/>, because Avalonia does not tell them apart here.
+    /// </summary>
+    private static bool TryMapLogicalKey(Key logicalKey, out KeybindPrimaryKey primaryKey)
+    {
+        if (
+            logicalKey != Key.None
+            && KeyCombinationParser.TryParsePrimaryToken(logicalKey.ToString(), out primaryKey)
+        )
+            return true;
+
+        primaryKey = KeybindPrimaryKey.None;
+        return false;
+    }
+
+    private static bool TryMapPhysicalKey(
         PhysicalKey physicalKey,
         Key logicalKey,
         string? keySymbol,
