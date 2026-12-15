@@ -368,8 +368,7 @@ internal sealed class LinuxGlobalKeyboardListener : IGlobalKeyboardListener
         );
         try
         {
-            ChannelWriter<LinuxCaptureEvent> writer =
-                _channel?.Writer
+            ChannelWriter<LinuxCaptureEvent> writer = _channel?.Writer
                 ?? throw new InvalidOperationException(
                     "Linux keyboard event channel is unavailable."
                 );

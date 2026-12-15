@@ -51,12 +51,14 @@ jobs:
           if [ "$RUNNER_OS" = "Linux" ]; then
             launcher=(xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24")
           fi
-          "${launcher[@]}" dotnet test src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj \
+          "${launcher[@]}" dotnet test --project src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj \
             --no-restore \
-            --settings coverage.runsettings \
-            --collect "Code Coverage" \
             --results-directory artifacts/coverage/raw \
-            --logger "console;verbosity=normal"
+            --coverage \
+            --coverage-output-format cobertura \
+            --coverage-output coverage.cobertura.xml \
+            --coverage-settings coverage.runsettings \
+            --output Detailed
 
       - name: Coverage report
         if: always()

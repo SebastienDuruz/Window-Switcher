@@ -52,7 +52,7 @@ Documentation rules:
 
 - Build: `dotnet build Window-Switcher.slnx`
 - Run: `dotnet run --project src/WindowSwitcher/WindowSwitcher.csproj`
-- Tests: `dotnet test src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj`
+- Tests: `dotnet test --project src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj` (Microsoft.Testing.Platform, selected in `global.json`)
 - Coverage: `make coverage` (HTML and text report in `artifacts/coverage/report`, exclusions in `coverage.runsettings`)
 
 All changes MUST compile and all tests MUST pass before submission.

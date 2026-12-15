@@ -45,32 +45,23 @@ public sealed class WindowKeybindTargetCatalogServiceTests
                 },
             ]);
 
-            Assert.Contains(
-                snapshot.ActionTargets,
-                target =>
-                    target.TargetId == KeybindBuiltInTargets.NextClientTargetId
-                    && target.DisplayName == "Next focus"
+            Assert.Contains(snapshot.ActionTargets, target =>
+                target.TargetId == KeybindBuiltInTargets.NextClientTargetId
+                && target.DisplayName == "Next focus"
             );
-            Assert.Contains(
-                snapshot.ActionTargets,
-                target => target.TargetId == KeybindBuiltInTargets.PreviousClientTargetId
+            Assert.Contains(snapshot.ActionTargets, target =>
+                target.TargetId == KeybindBuiltInTargets.PreviousClientTargetId
             );
-            Assert.Contains(
-                snapshot.ActionTargets,
-                target =>
-                    target.TargetId == KeybindBuiltInTargets.FocusActiveClientTargetId
-                    && target.DisplayName == KeybindBuiltInTargets.FocusActiveClientDisplayName
+            Assert.Contains(snapshot.ActionTargets, target =>
+                target.TargetId == KeybindBuiltInTargets.FocusActiveClientTargetId
+                && target.DisplayName == KeybindBuiltInTargets.FocusActiveClientDisplayName
             );
-            Assert.Contains(
-                snapshot.ClientTargets,
-                target =>
-                    target.TargetId == WindowTargetKeyFactory.Create("proc", "Editor")
-                    && target.DisplayName == "Editor (proc)"
+            Assert.Contains(snapshot.ClientTargets, target =>
+                target.TargetId == WindowTargetKeyFactory.Create("proc", "Editor")
+                && target.DisplayName == "Editor (proc)"
             );
-            Assert.Contains(
-                snapshot.ClientTargets,
-                target =>
-                    target.TargetId == "proc|persisted" && target.DisplayName == "Persisted Window"
+            Assert.Contains(snapshot.ClientTargets, target =>
+                target.TargetId == "proc|persisted" && target.DisplayName == "Persisted Window"
             );
         }
         finally

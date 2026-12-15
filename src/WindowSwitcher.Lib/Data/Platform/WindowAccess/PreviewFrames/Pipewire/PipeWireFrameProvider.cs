@@ -885,8 +885,7 @@ internal sealed class PipeWirePortalClient(ILogger logger) : IPipeWirePortalClie
                 return null;
             logger.Information("Portal session created");
 
-            sessionPath =
-                ExtractObjectPath(create.Value.Results, "session_handle")
+            sessionPath = ExtractObjectPath(create.Value.Results, "session_handle")
                 ?? BuildSessionPath(sessionToken);
             if (string.IsNullOrWhiteSpace(sessionPath))
             {
@@ -1190,8 +1189,8 @@ internal sealed class PipeWirePortalClient(ILogger logger) : IPipeWirePortalClie
     {
         string localName;
         lock (_syncRoot)
-            localName =
-                _localName ?? throw new InvalidOperationException("D-Bus name unavailable.");
+            localName = _localName
+                ?? throw new InvalidOperationException("D-Bus name unavailable.");
         string sender = localName.TrimStart(':').Replace('.', '_');
         return new ObjectPath($"/org/freedesktop/portal/desktop/request/{sender}/{handleToken}");
     }

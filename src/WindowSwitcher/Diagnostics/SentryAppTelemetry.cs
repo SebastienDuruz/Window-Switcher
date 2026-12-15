@@ -136,9 +136,8 @@ internal sealed class SentryAppTelemetry : IAppTelemetry
 
         try
         {
-            _sentrySdk.CaptureException(
-                exception,
-                scope => scope.SetTag("capture_source", NormalizeTagValue(source))
+            _sentrySdk.CaptureException(exception, scope =>
+                scope.SetTag("capture_source", NormalizeTagValue(source))
             );
         }
         catch (Exception captureException)
@@ -162,28 +161,22 @@ internal sealed class SentryAppTelemetry : IAppTelemetry
 
         try
         {
-            _sentrySdk.CaptureException(
-                exception,
-                scope =>
+            _sentrySdk.CaptureException(exception, scope =>
+            {
+                scope.SetTag("capture_source", NormalizeTagValue(source));
+                scope.SetTag("handled", "true");
+
+                if (tags is null)
+                    return;
+
+                foreach (KeyValuePair<string, string> tag in tags)
                 {
-                    scope.SetTag("capture_source", NormalizeTagValue(source));
-                    scope.SetTag("handled", "true");
+                    if (string.IsNullOrWhiteSpace(tag.Key) || string.IsNullOrWhiteSpace(tag.Value))
+                        continue;
 
-                    if (tags is null)
-                        return;
-
-                    foreach (KeyValuePair<string, string> tag in tags)
-                    {
-                        if (
-                            string.IsNullOrWhiteSpace(tag.Key)
-                            || string.IsNullOrWhiteSpace(tag.Value)
-                        )
-                            continue;
-
-                        scope.SetTag(NormalizeTagKey(tag.Key), NormalizeTagValue(tag.Value));
-                    }
+                    scope.SetTag(NormalizeTagKey(tag.Key), NormalizeTagValue(tag.Value));
                 }
-            );
+            });
         }
         catch (Exception captureException)
         {
@@ -335,7 +328,6 @@ internal sealed class SentryAppTelemetry : IAppTelemetry
         options.DisableUnobservedTaskExceptionCapture();
         options.DisableAppDomainProcessExitFlush();
         options.DisableSystemDiagnosticsMetricsIntegration();
-        options.EnableMetrics = true;
         options.SetBeforeSend(static (sentryEvent, _) => FilterSentryEvent(sentryEvent));
     }
 

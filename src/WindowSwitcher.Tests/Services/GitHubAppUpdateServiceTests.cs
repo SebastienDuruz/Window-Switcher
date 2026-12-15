@@ -247,9 +247,8 @@ public sealed class GitHubAppUpdateServiceTests
             captured.RequestUri?.ToString()
         );
         Assert.Equal("WindowSwitcher/0.9.0", captured.Headers.UserAgent.ToString());
-        Assert.Contains(
-            captured.Headers.Accept,
-            header => header.MediaType == "application/vnd.github+json"
+        Assert.Contains(captured.Headers.Accept, header =>
+            header.MediaType == "application/vnd.github+json"
         );
         Assert.True(captured.Headers.Contains("X-GitHub-Api-Version"));
     }

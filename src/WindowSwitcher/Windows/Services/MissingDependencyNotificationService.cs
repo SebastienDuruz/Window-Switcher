@@ -69,11 +69,9 @@ internal sealed class MissingDependencyNotificationService : IDisposable
         if (_dialog is null || _textBlock is null)
             _dialog = CreateDialog();
 
-        Window dialog =
-            _dialog
+        Window dialog = _dialog
             ?? throw new InvalidOperationException("The dependency dialog was not created.");
-        TextBlock textBlock =
-            _textBlock
+        TextBlock textBlock = _textBlock
             ?? throw new InvalidOperationException(
                 "The dependency dialog content was not created."
             );

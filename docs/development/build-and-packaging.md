@@ -51,8 +51,10 @@ Target chain: `ValidateParameters` → `Restore` → `Compile` → `PublishWindo
 
 `dotnet-tools.json` pins CSharpier (`make format`, `make format-check`) and ReportGenerator (coverage). `.csharpierrc.json` and `.csharpierignore` configure the formatter.
 
+`make update-packages` moves every NuGet package and local tool to its latest stable version, majors included: `dotnet package update` on each project of `PACKAGE_PROJECTS` (the command handles one project at a time and exits with code 2 when nothing changed), then `dotnet tool update --all --local`. It runs with `EnableSentryTelemetry=true` in the environment so the conditional Sentry reference is updated too; NSIS, referenced only on Windows hosts, is only updated from Windows. Review major updates before committing them, then build and run the tests.
+
 ## Changing the build
 
-- New package: add it to the right project; keep Lib free of UI-only packages beyond Avalonia types it already uses.
+- New package: add it to the right project (and add a new project to `PACKAGE_PROJECTS` in the `Makefile`); keep Lib free of UI-only packages beyond Avalonia types it already uses.
 - New native code: follow the `BuildPipeWireNative` pattern (Inputs/Outputs for incremental builds, Linux-only condition, exclusion from Windows publish).
 - New packaging option: `BuildOptions.cs`, `Build.cs`, the README "Packaging" section, and the `Makefile` when a shortcut is useful.

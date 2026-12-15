@@ -44,15 +44,12 @@ public sealed class X11EwmhWindowAccessorTests
             ],
         };
         int resolverCalls = 0;
-        using var sut = new X11EwmhWindowAccessor(
-            client,
-            (pid, _) =>
-            {
-                resolverCalls++;
-                Assert.Equal((int)processId, pid);
-                return Task.FromResult("sample-process");
-            }
-        );
+        using var sut = new X11EwmhWindowAccessor(client, (pid, _) =>
+        {
+            resolverCalls++;
+            Assert.Equal((int)processId, pid);
+            return Task.FromResult("sample-process");
+        });
 
         IReadOnlyCollection<WindowConfig> first = await sut.GetWindowsAsync();
         IReadOnlyCollection<WindowConfig> second = await sut.GetWindowsAsync();
@@ -80,14 +77,11 @@ public sealed class X11EwmhWindowAccessorTests
             Windows = [new X11EwmhWindow(1, processId, "Terminal")],
         };
         int resolverCalls = 0;
-        using var sut = new X11EwmhWindowAccessor(
-            client,
-            (_, _) =>
-            {
-                resolverCalls++;
-                return Task.FromResult("terminal");
-            }
-        );
+        using var sut = new X11EwmhWindowAccessor(client, (_, _) =>
+        {
+            resolverCalls++;
+            return Task.FromResult("terminal");
+        });
 
         _ = await sut.GetWindowsAsync();
         client.Windows = [];

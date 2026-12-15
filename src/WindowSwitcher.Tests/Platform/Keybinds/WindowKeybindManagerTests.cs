@@ -321,9 +321,8 @@ public sealed class WindowKeybindManagerTests
             sut.NotifyConfigurationReplaced();
 
             Assert.NotNull(targetsSeenByListener);
-            Assert.DoesNotContain(
-                targetsSeenByListener,
-                target => target.TargetId == "proc|editor"
+            Assert.DoesNotContain(targetsSeenByListener, target =>
+                target.TargetId == "proc|editor"
             );
         }
         finally

@@ -292,10 +292,8 @@ public sealed class LinuxGlobalKeyboardListenerTests
         listener.ProcessNativeEventForTesting("device-a", KeyDown());
 
         Assert.Equal(1, healthySubscriberCalls);
-        LogEvent logEvent = Assert.Single(
-            sink.AtLevel(LogEventLevel.Error),
-            candidate =>
-                candidate.RenderMessage().Contains("subscriber failed", StringComparison.Ordinal)
+        LogEvent logEvent = Assert.Single(sink.AtLevel(LogEventLevel.Error), candidate =>
+            candidate.RenderMessage().Contains("subscriber failed", StringComparison.Ordinal)
         );
         Assert.Same(failure, logEvent.Exception);
         await listener.StopAsync();
