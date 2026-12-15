@@ -51,7 +51,7 @@ Tests capture logs with `src/WindowSwitcher.Tests/TestLogging/TestLogger.Create(
 | `AppTelemetrySanitizer` | Wraps non-`Exception` payloads; normalizes preview mode to `pipewire`, `screenshots`, `dwm`, `other`, `unknown` |
 | `AppTelemetryEvents` | Metric names (`window_switcher.app_started`) |
 
-`SentryAppTelemetry.Initialize` options: `SendDefaultPii = false`; SDK's own unhandled-exception, unobserved-task, process-exit and metrics integrations disabled (the app handles them); `EnableMetrics = true`; `BeforeSend` drops events whose exceptions are all `OperationCanceledException` or Tmds.DBus disconnections. Base scope: `User.Id` = installation id, tags `telemetry_schema_version`, `os`, `os_arch`, `session_type`, `app_version`, `build_channel`, `distribution_channel`, `package_kind`. Initialization failure only logs a warning.
+`SentryAppTelemetry.Initialize` options: `SendDefaultPii = false`; SDK's own unhandled-exception, unobserved-task, process-exit and metrics integrations disabled (the app handles them); metrics need no opt-in since Sentry 7 (`EnableMetrics` was removed); `BeforeSend` drops events whose exceptions are all `OperationCanceledException` or Tmds.DBus disconnections. Base scope: `User.Id` = installation id, tags `telemetry_schema_version`, `os`, `os_arch`, `session_type`, `app_version`, `build_channel`, `distribution_channel`, `package_kind`. Initialization failure only logs a warning.
 
 ### What is sent
 

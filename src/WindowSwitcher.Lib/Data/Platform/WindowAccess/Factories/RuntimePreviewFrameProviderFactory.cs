@@ -19,10 +19,10 @@ public sealed class RuntimePreviewFrameProviderFactory(
     PlatformCapabilityStatus? capabilityStatus = null
 )
 {
-    private readonly ILinuxDependencyRegistry _linuxDependencies =
-        linuxDependencies ?? LinuxDependencies.Instance;
-    private readonly PlatformCapabilityStatus _capabilityStatus =
-        capabilityStatus ?? new PlatformCapabilityStatus();
+    private readonly ILinuxDependencyRegistry _linuxDependencies = linuxDependencies
+        ?? LinuxDependencies.Instance;
+    private readonly PlatformCapabilityStatus _capabilityStatus = capabilityStatus
+        ?? new PlatformCapabilityStatus();
     private readonly Func<bool> _supportsX11PreviewCapture = X11PreviewFrameProvider.IsSupported;
     private readonly Func<bool> _supportsLibPipeWire = LibPipeWireNative.IsAvailable;
     private readonly Func<bool> _supportsNativePipeWireAdapter =

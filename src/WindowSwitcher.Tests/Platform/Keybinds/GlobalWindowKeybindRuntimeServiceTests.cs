@@ -650,10 +650,10 @@ public sealed class GlobalWindowKeybindRuntimeServiceTests
         {
             ArgumentNullException.ThrowIfNull(targetId);
             return _targets
-                    .FirstOrDefault(target =>
-                        string.Equals(target.TargetId, targetId, StringComparison.Ordinal)
-                    )
-                    ?.Shortcuts
+                .FirstOrDefault(target =>
+                    string.Equals(target.TargetId, targetId, StringComparison.Ordinal)
+                )
+                ?.Shortcuts
                 ?? [];
         }
 

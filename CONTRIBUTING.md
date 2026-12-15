@@ -66,7 +66,7 @@ Include this checklist in the description and tick each item:
 
 ```markdown
 - [ ] `dotnet build Window-Switcher.slnx` succeeds
-- [ ] `dotnet test src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj` passes
+- [ ] `dotnet test --project src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj` passes
 - [ ] `dotnet csharpier check .` passes
 - [ ] Tests are added or updated for business logic
 - [ ] `README.md` is updated if user-visible behavior changes

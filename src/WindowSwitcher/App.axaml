@@ -1,20 +1,25 @@
-<Application xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="WindowSwitcher.App"
-             RequestedThemeVariant="Dark">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
-     <TrayIcon.Icons>
-         <TrayIcons>
-             <TrayIcon Clicked="TrayIconClicked" Icon="/Assets/WS_logo.ico" 
-                       ToolTipText="WindowSwitcher Tray menu">
-                 <TrayIcon.Menu>
-                     <NativeMenu>
-                         <NativeMenuItem Header="Open" Click="OpenMenuItemClicked"></NativeMenuItem>
-                         <NativeMenuItem Header="Exit" Click="ExitMenuItemClicked"></NativeMenuItem>
-                     </NativeMenu>
-                 </TrayIcon.Menu>
-             </TrayIcon>
-         </TrayIcons>
+<Application
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Class="WindowSwitcher.App"
+    RequestedThemeVariant="Dark"
+>
+    <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+    <TrayIcon.Icons>
+        <TrayIcons>
+            <TrayIcon
+                Clicked="TrayIconClicked"
+                Icon="/Assets/WS_logo.ico"
+                ToolTipText="WindowSwitcher Tray menu"
+            >
+                <TrayIcon.Menu>
+                    <NativeMenu>
+                        <NativeMenuItem Header="Open" Click="OpenMenuItemClicked"></NativeMenuItem>
+                        <NativeMenuItem Header="Exit" Click="ExitMenuItemClicked"></NativeMenuItem>
+                    </NativeMenu>
+                </TrayIcon.Menu>
+            </TrayIcon>
+        </TrayIcons>
     </TrayIcon.Icons>
     <Application.Styles>
         <FluentTheme />

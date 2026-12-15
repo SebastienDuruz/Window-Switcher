@@ -451,11 +451,12 @@ Run commands from the repository root:
 | `make restore` | `dotnet restore Window-Switcher.slnx` + `dotnet tool restore` | Restore packages and local tools. |
 | `make build` | `dotnet build Window-Switcher.slnx` | Build the solution. |
 | `make run` | `dotnet run --project src/WindowSwitcher/WindowSwitcher.csproj` | Run the desktop application. |
-| `make test` | `dotnet test src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj` | Run all tests. |
-| `make test-no-build` | `dotnet test src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj --no-build` | Run tests without rebuilding. |
+| `make test` | `dotnet test --project src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj` | Run all tests. |
+| `make test-no-build` | `dotnet test --project src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj --no-build` | Run tests without rebuilding. |
 | `make clean` | `dotnet clean Window-Switcher.slnx` | Clean build outputs. |
 | `make format` | `dotnet csharpier format .` | Format the repository. |
 | `make format-check` | `dotnet csharpier check .` | Check formatting without changing files. |
+| `make update-packages` | `dotnet package update --project <project>` for each project + `dotnet tool update --all --local` | Update every NuGet package and local tool to its latest stable version. |
 | `make mockup-svg` | `python3 scripts/export-mockup-svg.py` | Regenerate the README images from the mock-up. |
 | `make appimage` | `./build/build.sh --target AppImage` | Build the AppImage on Linux. |
 | `make installer` | `./build/build.sh --target Installer` | Build the Windows installer (requires `makensis`). |

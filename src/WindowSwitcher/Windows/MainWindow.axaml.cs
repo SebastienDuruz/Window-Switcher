@@ -315,25 +315,18 @@ public partial class MainWindow : Window, IFloatingWindowHost
             separator.IsVisible = previewsShown;
         };
         menu.Items.Add(
-            CreateWindowListMenuItem(
-                "Add to blacklist",
-                container,
-                window => _mainWindowViewModel.AddToBlacklistCommand.Execute(window.WindowTitle)
+            CreateWindowListMenuItem("Add to blacklist", container, window =>
+                _mainWindowViewModel.AddToBlacklistCommand.Execute(window.WindowTitle)
             )
         );
         menu.Items.Add(
-            CreateWindowListMenuItem(
-                "Add to temp blacklist",
-                container,
-                window =>
-                    _mainWindowViewModel.AddToTemporaryBlacklistCommand.Execute(window.WindowId)
+            CreateWindowListMenuItem("Add to temp blacklist", container, window =>
+                _mainWindowViewModel.AddToTemporaryBlacklistCommand.Execute(window.WindowId)
             )
         );
         menu.Items.Add(
-            CreateWindowListMenuItem(
-                "Rename window",
-                container,
-                window => _mainWindowViewModel.RenameWindowCommand.Execute(window.WindowId)
+            CreateWindowListMenuItem("Rename window", container, window =>
+                _mainWindowViewModel.RenameWindowCommand.Execute(window.WindowId)
             )
         );
         return menu;

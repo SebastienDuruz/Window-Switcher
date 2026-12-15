@@ -1,46 +1,69 @@
-<Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:windowSwitcher="clr-namespace:WindowSwitcher"
-        xmlns:windows="clr-namespace:WindowSwitcher.Windows"
-        xmlns:controls="clr-namespace:WindowSwitcher.Controls"
-        Icon="/Assets/WS_logo.ico"
-        ShowInTaskbar="False"
-        CanMinimize="False"
-        CanMaximize="False"
-        ShowActivated="False"
-        mc:Ignorable="d"
-        x:Class="WindowSwitcher.Windows.FloatingWindow"
-        Title=""
-        Topmost="True"
-        CanResize="True"
-        Resized="FloatingWindowResized"
-        PointerReleased="WindowPointerReleased"
-        Closing="FloatingWindowClosing"
-        ExtendClientAreaToDecorationsHint="True"
-        WindowDecorations="BorderOnly"
-        ExtendClientAreaTitleBarHeightHint="-1"
-        x:DataType="windows:MainWindow">
-        <Canvas Name="WindowCanvas" Background="{StaticResource FloatingWindowBackgroundBrush}" PointerPressed="CanvasPointerPressed" PointerReleased="CanvasPointerReleased" PointerEntered="CanvasPointerEntered" PointerMoved="CanvasPointerMoved" PointerExited="CanvasPointerExited">
-                <Canvas.ContextMenu>
-                        <ContextMenu Name="FloatingWindowContextMenu"></ContextMenu>
-                </Canvas.ContextMenu>
-                <controls:DmaBufPreviewControl Name="DmaBufPreview" Opacity="0.8" IsHitTestVisible="False" />
-                <Image Name="WindowScreenshot" Stretch="Fill" Opacity="0.8" IsHitTestVisible="False" />
-                <Border Name="PreviewBorder" BorderThickness="2" Background="Transparent"
-                        IsVisible="False" IsHitTestVisible="False" />
-                <!-- Translucent dark background keeps the label legible on any capture. -->
-                <Border Classes="preview-label"
-                        Margin="2,2,0,0"
-                        MaxWidth="{Binding $parent[Window].Width}"
-                        IsHitTestVisible="False">
-                        <TextBlock Name="WindowLabel"
-                                   FontSize="10"
-                                   FontWeight="Bold"
-                                   TextTrimming="CharacterEllipsis"
-                                   Foreground="{StaticResource FloatingWindowLabelBrush}"
-                                   Text="window name" />
-                </Border>
-        </Canvas>
+<Window
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:windowSwitcher="clr-namespace:WindowSwitcher"
+    xmlns:windows="clr-namespace:WindowSwitcher.Windows"
+    xmlns:controls="clr-namespace:WindowSwitcher.Controls"
+    Icon="/Assets/WS_logo.ico"
+    ShowInTaskbar="False"
+    CanMinimize="False"
+    CanMaximize="False"
+    ShowActivated="False"
+    mc:Ignorable="d"
+    x:Class="WindowSwitcher.Windows.FloatingWindow"
+    Title=""
+    Topmost="True"
+    CanResize="True"
+    Resized="FloatingWindowResized"
+    PointerReleased="WindowPointerReleased"
+    Closing="FloatingWindowClosing"
+    ExtendClientAreaToDecorationsHint="True"
+    WindowDecorations="BorderOnly"
+    ExtendClientAreaTitleBarHeightHint="-1"
+    x:DataType="windows:MainWindow"
+>
+    <Canvas
+        Name="WindowCanvas"
+        Background="{StaticResource FloatingWindowBackgroundBrush}"
+        PointerPressed="CanvasPointerPressed"
+        PointerReleased="CanvasPointerReleased"
+        PointerEntered="CanvasPointerEntered"
+        PointerMoved="CanvasPointerMoved"
+        PointerExited="CanvasPointerExited"
+    >
+        <Canvas.ContextMenu>
+            <ContextMenu Name="FloatingWindowContextMenu"></ContextMenu>
+        </Canvas.ContextMenu>
+        <controls:DmaBufPreviewControl
+            Name="DmaBufPreview"
+            Opacity="0.8"
+            IsHitTestVisible="False"
+        />
+        <Image Name="WindowScreenshot" Stretch="Fill" Opacity="0.8" IsHitTestVisible="False" />
+        <Border
+            Name="PreviewBorder"
+            BorderThickness="2"
+            Background="Transparent"
+            IsVisible="False"
+            IsHitTestVisible="False"
+        />
+        <!-- Translucent dark background keeps the label legible on any capture. -->
+        <Border
+            Classes="preview-label"
+            Margin="2,2,0,0"
+            MaxWidth="{Binding $parent[Window].Width}"
+            IsHitTestVisible="False"
+        >
+            <TextBlock
+                Name="WindowLabel"
+                FontSize="10"
+                FontWeight="Bold"
+                TextTrimming="CharacterEllipsis"
+                Foreground="{StaticResource FloatingWindowLabelBrush}"
+                Text="window name"
+            />
+        </Border>
+    </Canvas>
 </Window>

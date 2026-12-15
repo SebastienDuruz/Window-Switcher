@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Code coverage settings used by `make coverage`.
+  Code coverage settings used by `make coverage` and CI through
+  Microsoft.Testing.Extensions.CodeCoverage (passed as its coverage settings file).
   Only production assemblies are measured. Files that cannot carry meaningful unit tests
   (P/Invoke declarations, XAML views and code-behind, process composition) are excluded so the
   reported percentage reflects the code that tests are expected to cover.

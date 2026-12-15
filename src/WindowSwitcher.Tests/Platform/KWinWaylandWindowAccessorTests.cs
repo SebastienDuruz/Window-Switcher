@@ -41,13 +41,11 @@ public sealed class KWinWaylandWindowAccessorTests
                 sink.Events.Select(logEvent => $"{logEvent.RenderMessage()} {logEvent.Exception}")
             )
         );
-        Assert.All(
-            windows,
-            window =>
-                Assert.Matches(
-                    "^kwin:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
-                    window.WindowId
-                )
+        Assert.All(windows, window =>
+            Assert.Matches(
+                "^kwin:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                window.WindowId
+            )
         );
     }
 
@@ -66,15 +64,11 @@ public sealed class KWinWaylandWindowAccessorTests
             ),
         };
         int resolverCalls = 0;
-        await using KWinWaylandWindowAccessor sut = CreateSut(
-            client,
-            out _,
-            (_, _) =>
-            {
-                resolverCalls++;
-                return Task.FromResult("kcalc");
-            }
-        );
+        await using KWinWaylandWindowAccessor sut = CreateSut(client, out _, (_, _) =>
+        {
+            resolverCalls++;
+            return Task.FromResult("kcalc");
+        });
 
         IReadOnlyCollection<WindowConfig>? first = await sut.TryGetWindowsAsync();
         IReadOnlyCollection<WindowConfig>? second = await sut.TryGetWindowsAsync();
@@ -167,9 +161,8 @@ public sealed class KWinWaylandWindowAccessorTests
         bool activated = await sut.TryActivateWindowAsync($"kwin:{NativeId:D}");
 
         Assert.True(activated);
-        string activationPlugin = Assert.Single(
-            client.LoadedPlugins,
-            name => name.StartsWith("windowswitcher_activate_", StringComparison.Ordinal)
+        string activationPlugin = Assert.Single(client.LoadedPlugins, name =>
+            name.StartsWith("windowswitcher_activate_", StringComparison.Ordinal)
         );
         Assert.Contains(activationPlugin, client.UnloadedPlugins);
         Assert.Contains(KWinScripts.FormatWindowId(NativeId), client.Scripts[activationPlugin]);

@@ -6,17 +6,17 @@ Rules are in [`AGENTS.md`](../../AGENTS.md#testing-guidelines); this page explai
 
 | Command | Purpose |
 | --- | --- |
-| `dotnet test src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj` | Full suite (includes Sentry tests, since the default build has Sentry). |
+| `dotnet test --project src/WindowSwitcher.Tests/WindowSwitcher.Tests.csproj` | Full suite (includes Sentry tests, since the default build has Sentry). |
 | `make test` | Same, compiled **without** Sentry (`SENTRY_TELEMETRY=false` by default in the Makefile). |
 | `make coverage` | Tests with coverage; report in `artifacts/coverage/report`. |
-| `xvfb-run --auto-servernum dotnet test ...` | Linux X11 integration tests without a desktop (as in CI). |
+| `xvfb-run --auto-servernum dotnet test --project ...` | Linux X11 integration tests without a desktop (as in CI). |
 | `dotnet csharpier check .` | Formatting check (CI on Linux). |
 
 CI (`.github/workflows/tests.yml`) runs on `ubuntu-24.04` (with `build-essential`, `pkg-config`, `libpipewire-0.3-dev`, Xvfb) and `windows-2025`.
 
 ## Stack
 
-- xUnit v3 (`xunit.v3`), `Microsoft.NET.Test.Sdk`; the test project is an `Exe`.
+- xUnit.net v3 (`xunit.v3` 4.x) on Microsoft.Testing.Platform; the test project is an `Exe`. `global.json` selects the platform for `dotnet test` (`"test": { "runner": "Microsoft.Testing.Platform" }`), so the project is passed with `--project` and options such as `--no-build`, `--results-directory` or `--output Detailed` go straight to the platform. There is no VSTest adapter (`Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio`).
 - **No mocking library and no assertion library.** Fakes are hand-written, usually private nested classes in the test file (`FakeSettingsRepository`, `FakeAppUpdateService`, `ManualTimeProvider`, …). Use plain `Assert.*`.
 - Both production assemblies grant `InternalsVisibleTo("WindowSwitcher.Tests")`, so internal types and internal test constructors (seams) are available.
 - Test names follow `Member_Behavior` (for example `FetchWindowsWithFiltersAsync_KeepsWindows_WhenSnapshotIsUnavailable`).
@@ -55,4 +55,4 @@ Each feature page lists its own tests: [window discovery](../features/window-dis
 
 ## Coverage
 
-`coverage.runsettings` includes `WindowSwitcher.dll` and `WindowSwitcher.Lib.dll` and excludes P/Invoke declaration files (`Data/Platform/Interop/*`, `X11Native.cs`, `X11KeyboardNative.cs`, `LinuxNative.cs`, `LibPipeWireNative.cs`, `WindowSwitcherPipeWireNative.cs`), `*.axaml` and `*.axaml.cs`, `Program.cs`, `Hosting/AppServiceProvider.cs`, `SentrySdkAdapter.cs`, and generated code. Logic placed in code-behind is therefore not measured: keep it in view models or services.
+Coverage is collected by `Microsoft.Testing.Extensions.CodeCoverage` (`--coverage --coverage-output-format cobertura --coverage-settings coverage.runsettings`), which writes `artifacts/coverage/raw/coverage.cobertura.xml`; ReportGenerator turns it into the report. `coverage.runsettings` includes `WindowSwitcher.dll` and `WindowSwitcher.Lib.dll` and excludes P/Invoke declaration files (`Data/Platform/Interop/*`, `X11Native.cs`, `X11KeyboardNative.cs`, `LinuxNative.cs`, `LibPipeWireNative.cs`, `WindowSwitcherPipeWireNative.cs`), `*.axaml` and `*.axaml.cs`, `Program.cs`, `Hosting/AppServiceProvider.cs`, `SentrySdkAdapter.cs`, and generated code. Logic placed in code-behind is therefore not measured: keep it in view models or services.

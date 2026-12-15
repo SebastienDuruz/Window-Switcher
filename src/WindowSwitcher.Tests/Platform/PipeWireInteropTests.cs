@@ -224,13 +224,8 @@ public sealed class PipeWireInteropTests
         bool firstReleased = false;
         bool secondReleased = false;
         var first = new NativeBgraPreviewFrame(IntPtr.Zero, 4, 1, 1, 4, () => firstReleased = true);
-        var second = new NativeBgraPreviewFrame(
-            IntPtr.Zero,
-            4,
-            1,
-            1,
-            4,
-            () => secondReleased = true
+        var second = new NativeBgraPreviewFrame(IntPtr.Zero, 4, 1, 1, 4, () =>
+            secondReleased = true
         );
 
         channel.Publish(first);

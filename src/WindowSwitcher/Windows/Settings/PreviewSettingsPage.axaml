@@ -1,10 +1,12 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:colorPicker="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.ColorPicker"
-             xmlns:converters="clr-namespace:WindowSwitcher.Windows.Converters"
-             xmlns:viewModels="clr-namespace:WindowSwitcher.ViewModels"
-             x:Class="WindowSwitcher.Windows.Settings.PreviewSettingsPage"
-             x:DataType="viewModels:SettingsWindowViewModel">
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:colorPicker="clr-namespace:Avalonia.Controls;assembly=Avalonia.Controls.ColorPicker"
+    xmlns:converters="clr-namespace:WindowSwitcher.Windows.Converters"
+    xmlns:viewModels="clr-namespace:WindowSwitcher.ViewModels"
+    x:Class="WindowSwitcher.Windows.Settings.PreviewSettingsPage"
+    x:DataType="viewModels:SettingsWindowViewModel"
+>
     <UserControl.Resources>
         <converters:ColorStringValueConverter x:Key="ColorStringValueConverter" />
         <converters:ColorStringToBrushConverter x:Key="ColorStringToBrushConverter" />
@@ -20,35 +22,53 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Show floating previews" />
-                                <TextBlock Classes="settings-description"
-                                           Text="Show an always-on-top preview window for each tracked window. When off, switch windows from the main list or with keybinds." />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="Show an always-on-top preview window for each tracked window. When off, switch windows from the main list or with keybinds."
+                                />
                             </StackPanel>
-                            <ToggleSwitch Grid.Column="1"
-                                          IsChecked="{Binding Settings.ShowFloatingWindows, Mode=TwoWay}" />
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding Settings.ShowFloatingWindows, Mode=TwoWay}"
+                            />
                         </Grid>
                     </Border>
                     <Border Classes="settings-divider" />
-                    <Border Classes="settings-row" IsEnabled="{Binding Settings.ShowFloatingWindows}">
+                    <Border
+                        Classes="settings-row"
+                        IsEnabled="{Binding Settings.ShowFloatingWindows}"
+                    >
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Live content" />
-                                <TextBlock Classes="settings-description"
-                                           Text="Show the live content of each window inside its preview." />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="Show the live content of each window inside its preview."
+                                />
                             </StackPanel>
-                            <ToggleSwitch Grid.Column="1"
-                                          IsChecked="{Binding Settings.EnablePreviews, Mode=TwoWay}" />
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding Settings.EnablePreviews, Mode=TwoWay}"
+                            />
                         </Grid>
                     </Border>
                     <Border Classes="settings-divider" />
-                    <Border Classes="settings-row" IsEnabled="{Binding Settings.ShowFloatingWindows}">
+                    <Border
+                        Classes="settings-row"
+                        IsEnabled="{Binding Settings.ShowFloatingWindows}"
+                    >
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Hide active preview" />
-                                <TextBlock Classes="settings-description"
-                                           Text="Hide the preview of the window activated through Window Switcher until another window is activated. Switching outside Window Switcher (Alt+Tab, taskbar) does not bring it back." />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="Hide the preview of the window activated through Window Switcher until another window is activated. Switching outside Window Switcher (Alt+Tab, taskbar) does not bring it back."
+                                />
                             </StackPanel>
-                            <ToggleSwitch Grid.Column="1"
-                                          IsChecked="{Binding Settings.HideActivePreview, Mode=TwoWay}" />
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding Settings.HideActivePreview, Mode=TwoWay}"
+                            />
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -59,53 +79,77 @@
             <TextBlock Classes="settings-group-title" Text="Size" />
             <Border Classes="settings-card">
                 <StackPanel Margin="10,2,10,8" Spacing="2">
-                    <RadioButton GroupName="PreviewSize"
-                                 IsChecked="{Binding Settings.UsePerPreviewSize, Mode=TwoWay}">
+                    <RadioButton
+                        GroupName="PreviewSize"
+                        IsChecked="{Binding Settings.UsePerPreviewSize, Mode=TwoWay}"
+                    >
                         <StackPanel>
                             <TextBlock Text="Per preview" />
-                            <TextBlock Classes="settings-description"
-                                       Text="Each preview keeps its own size, saved with its window." />
+                            <TextBlock
+                                Classes="settings-description"
+                                Text="Each preview keeps its own size, saved with its window."
+                            />
                         </StackPanel>
                     </RadioButton>
-                    <Grid Margin="28,0,0,2"
-                          ColumnDefinitions="*,Auto"
-                          ColumnSpacing="12"
-                          IsEnabled="{Binding Settings.CanEditResizeWindows}">
-                        <TextBlock VerticalAlignment="Center"
-                                   Text="Resize previews by dragging their edges" />
-                        <ToggleSwitch Grid.Column="1"
-                                      IsChecked="{Binding Settings.ResizeWindows, Mode=TwoWay}" />
+                    <Grid
+                        Margin="28,0,0,2"
+                        ColumnDefinitions="*,Auto"
+                        ColumnSpacing="12"
+                        IsEnabled="{Binding Settings.CanEditResizeWindows}"
+                    >
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Text="Resize previews by dragging their edges"
+                        />
+                        <ToggleSwitch
+                            Grid.Column="1"
+                            IsChecked="{Binding Settings.ResizeWindows, Mode=TwoWay}"
+                        />
                     </Grid>
-                    <RadioButton GroupName="PreviewSize"
-                                 IsChecked="{Binding Settings.UseFixedWindowSize, Mode=TwoWay}">
+                    <RadioButton
+                        GroupName="PreviewSize"
+                        IsChecked="{Binding Settings.UseFixedWindowSize, Mode=TwoWay}"
+                    >
                         <StackPanel>
                             <TextBlock Text="Fixed" />
-                            <TextBlock Classes="settings-description"
-                                       Text="Every preview uses the same size." />
+                            <TextBlock
+                                Classes="settings-description"
+                                Text="Every preview uses the same size."
+                            />
                         </StackPanel>
                     </RadioButton>
-                    <StackPanel Margin="28,0,0,0"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                IsEnabled="{Binding Settings.UseFixedWindowSize}">
-                        <NumericUpDown Width="110"
-                                       Value="{Binding Settings.WindowWidth, Mode=TwoWay}"
-                                       Minimum="10"
-                                       Maximum="2000"
-                                       Increment="1"
-                                       ToolTip.Tip="Width" />
-                        <TextBlock VerticalAlignment="Center"
-                                   Foreground="{StaticResource MutedTextBrush}"
-                                   Text="×" />
-                        <NumericUpDown Width="110"
-                                       Value="{Binding Settings.WindowHeight, Mode=TwoWay}"
-                                       Minimum="10"
-                                       Maximum="2000"
-                                       Increment="1"
-                                       ToolTip.Tip="Height" />
-                        <TextBlock VerticalAlignment="Center"
-                                   Foreground="{StaticResource MutedTextBrush}"
-                                   Text="px" />
+                    <StackPanel
+                        Margin="28,0,0,0"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        IsEnabled="{Binding Settings.UseFixedWindowSize}"
+                    >
+                        <NumericUpDown
+                            Width="110"
+                            Value="{Binding Settings.WindowWidth, Mode=TwoWay}"
+                            Minimum="10"
+                            Maximum="2000"
+                            Increment="1"
+                            ToolTip.Tip="Width"
+                        />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Foreground="{StaticResource MutedTextBrush}"
+                            Text="×"
+                        />
+                        <NumericUpDown
+                            Width="110"
+                            Value="{Binding Settings.WindowHeight, Mode=TwoWay}"
+                            Minimum="10"
+                            Maximum="2000"
+                            Increment="1"
+                            ToolTip.Tip="Height"
+                        />
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Foreground="{StaticResource MutedTextBrush}"
+                            Text="px"
+                        />
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -116,31 +160,41 @@
             <Border Classes="settings-card">
                 <Border Classes="settings-row">
                     <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                        <Border Width="64"
-                                Height="36"
-                                Background="{StaticResource FloatingWindowBackgroundBrush}"
-                                BorderThickness="2"
-                                BorderBrush="{Binding Settings.PreviewHighlightColor, Converter={StaticResource ColorStringToBrushConverter}}">
-                            <Border Classes="preview-label"
-                                    HorizontalAlignment="Left"
-                                    VerticalAlignment="Top"
-                                    Padding="3,0,4,0">
-                                <TextBlock FontSize="9"
-                                           FontWeight="Bold"
-                                           Text="window name"
-                                           Foreground="{Binding Settings.PreviewHighlightColor, Converter={StaticResource ColorStringToBrushConverter}}" />
+                        <Border
+                            Width="64"
+                            Height="36"
+                            Background="{StaticResource FloatingWindowBackgroundBrush}"
+                            BorderThickness="2"
+                            BorderBrush="{Binding Settings.PreviewHighlightColor, Converter={StaticResource ColorStringToBrushConverter}}"
+                        >
+                            <Border
+                                Classes="preview-label"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Top"
+                                Padding="3,0,4,0"
+                            >
+                                <TextBlock
+                                    FontSize="9"
+                                    FontWeight="Bold"
+                                    Text="window name"
+                                    Foreground="{Binding Settings.PreviewHighlightColor, Converter={StaticResource ColorStringToBrushConverter}}"
+                                />
                             </Border>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                             <TextBlock Text="Highlight color" />
-                            <TextBlock Classes="settings-description"
-                                       Text="Color of the preview labels, of the border around the active preview, and of the active window in the main list." />
+                            <TextBlock
+                                Classes="settings-description"
+                                Text="Color of the preview labels, of the border around the active preview, and of the active window in the main list."
+                            />
                         </StackPanel>
-                        <colorPicker:ColorPicker Grid.Column="2"
-                                                 Width="60"
-                                                 VerticalAlignment="Center"
-                                                 Color="{Binding Settings.PreviewHighlightColor, Mode=TwoWay, Converter={StaticResource ColorStringValueConverter}}"
-                                                 IsAlphaVisible="False" />
+                        <colorPicker:ColorPicker
+                            Grid.Column="2"
+                            Width="60"
+                            VerticalAlignment="Center"
+                            Color="{Binding Settings.PreviewHighlightColor, Mode=TwoWay, Converter={StaticResource ColorStringValueConverter}}"
+                            IsAlphaVisible="False"
+                        />
                     </Grid>
                 </Border>
             </Border>
@@ -153,13 +207,17 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Capture selections" />
-                            <TextBlock Classes="settings-description"
-                                       Text="Ask again which window each preview captures." />
+                            <TextBlock
+                                Classes="settings-description"
+                                Text="Ask again which window each preview captures."
+                            />
                         </StackPanel>
-                        <Button Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Content="Reset all previews"
-                                Command="{Binding ResetAllPreviewsCommand}" />
+                        <Button
+                            Grid.Column="1"
+                            VerticalAlignment="Center"
+                            Content="Reset all previews"
+                            Command="{Binding ResetAllPreviewsCommand}"
+                        />
                     </Grid>
                 </Border>
             </Border>

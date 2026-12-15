@@ -9,8 +9,9 @@ MSBUILD_SENTRY_PROPERTY := -p:EnableSentryTelemetry=$(SENTRY_TELEMETRY) -p:Telem
 BUILD_SENTRY_ARGUMENT := --enable-sentry-telemetry $(SENTRY_TELEMETRY)
 BUILD_TELEMETRY_ARGUMENTS := $(BUILD_SENTRY_ARGUMENT) --distribution-channel $(TELEMETRY_DISTRIBUTION_CHANNEL) --package-kind $(TELEMETRY_PACKAGE_KIND)
 BUILD_SCRIPT := ./build/build.sh
+PACKAGE_PROJECTS := src/WindowSwitcher.Lib/WindowSwitcher.Lib.csproj $(APP_PROJECT) $(TEST_PROJECT)
 
-.PHONY: help restore build run test test-no-build coverage clean format format-check artifacts appimage installer mockup-svg
+.PHONY: help restore build run test test-no-build coverage clean format format-check update-packages artifacts appimage installer mockup-svg
 
 help:
 	@echo "Window Switcher development commands"
@@ -24,6 +25,7 @@ help:
 	@echo "  make clean         Clean the solution"
 	@echo "  make format        Format source with CSharpier"
 	@echo "  make format-check  Check source formatting with CSharpier"
+	@echo "  make update-packages Update every NuGet package and local .NET tool to its latest stable version"
 	@echo "  make mockup-svg    Regenerate the README images from docs/mock-up"
 	@echo "  make appimage      Build the Linux AppImage with the packaging build"
 	@echo "  make installer     Build the Windows installer (requires makensis)"
@@ -43,15 +45,15 @@ run:
 	dotnet run --project $(APP_PROJECT) $(MSBUILD_SENTRY_PROPERTY)
 
 test:
-	dotnet test $(TEST_PROJECT) $(MSBUILD_SENTRY_PROPERTY)
+	dotnet test --project $(TEST_PROJECT) $(MSBUILD_SENTRY_PROPERTY)
 
 test-no-build:
-	dotnet test $(TEST_PROJECT) --no-build
+	dotnet test --project $(TEST_PROJECT) --no-build
 
 coverage:
 	dotnet tool restore
 	rm -rf $(COVERAGE_DIR)
-	dotnet test $(TEST_PROJECT) $(MSBUILD_SENTRY_PROPERTY) --settings coverage.runsettings --collect "Code Coverage" --results-directory $(COVERAGE_DIR)/raw
+	dotnet test --project $(TEST_PROJECT) $(MSBUILD_SENTRY_PROPERTY) --results-directory $(COVERAGE_DIR)/raw --coverage --coverage-output-format cobertura --coverage-output coverage.cobertura.xml --coverage-settings coverage.runsettings
 	dotnet reportgenerator -reports:"$(COVERAGE_DIR)/raw/**/*.cobertura.xml" -targetdir:$(COVERAGE_DIR)/report -reporttypes:"Html;TextSummary;Cobertura"
 	@cat $(COVERAGE_DIR)/report/Summary.txt
 
@@ -65,6 +67,19 @@ format:
 format-check:
 	dotnet tool restore
 	dotnet csharpier check .
+
+# dotnet package update handles one project at a time. MSBuild reads environment variables as
+# properties: EnableSentryTelemetry=true keeps the conditional Sentry reference in the update,
+# whatever the default in Directory.Build.props. Exit code 2 means "all packages are up to date". NSIS is
+# only referenced on Windows hosts, so it is only updated there.
+update-packages:
+	@for project in $(PACKAGE_PROJECTS); do \
+		echo "Updating $$project"; \
+		EnableSentryTelemetry=true dotnet package update --project "$$project"; \
+		status=$$?; \
+		if [ $$status -ne 0 ] && [ $$status -ne 2 ]; then exit $$status; fi; \
+	done
+	dotnet tool update --all --local
 
 mockup-svg:
 	python3 scripts/export-mockup-svg.py

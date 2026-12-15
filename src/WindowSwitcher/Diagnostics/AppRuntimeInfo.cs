@@ -14,8 +14,8 @@ internal static class AppRuntimeInfo
     public static string GetInformationalVersion()
     {
         return typeof(App)
-                .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
-                ?.InformationalVersion
+            .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()
+            ?.InformationalVersion
             ?? typeof(App).Assembly.GetName().Version?.ToString()
             ?? "unknown";
     }

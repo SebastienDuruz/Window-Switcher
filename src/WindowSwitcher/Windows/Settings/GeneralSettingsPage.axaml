@@ -1,8 +1,10 @@
-<UserControl xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:viewModels="clr-namespace:WindowSwitcher.ViewModels"
-             x:Class="WindowSwitcher.Windows.Settings.GeneralSettingsPage"
-             x:DataType="viewModels:SettingsWindowViewModel">
+<UserControl
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:viewModels="clr-namespace:WindowSwitcher.ViewModels"
+    x:Class="WindowSwitcher.Windows.Settings.GeneralSettingsPage"
+    x:DataType="viewModels:SettingsWindowViewModel"
+>
     <StackPanel>
         <TextBlock Classes="settings-page-title" Text="General" />
 
@@ -13,11 +15,15 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Start minimized" />
-                            <TextBlock Classes="settings-description"
-                                       Text="Start in the tray without showing the main window." />
+                            <TextBlock
+                                Classes="settings-description"
+                                Text="Start in the tray without showing the main window."
+                            />
                         </StackPanel>
-                        <ToggleSwitch Grid.Column="1"
-                                      IsChecked="{Binding Settings.StartMinimized, Mode=TwoWay}" />
+                        <ToggleSwitch
+                            Grid.Column="1"
+                            IsChecked="{Binding Settings.StartMinimized, Mode=TwoWay}"
+                        />
                     </Grid>
                 </Border>
             </Border>
@@ -31,11 +37,15 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Drag previews" />
-                                <TextBlock Classes="settings-description"
-                                           Text="Move a preview by dragging it with the left mouse button." />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="Move a preview by dragging it with the left mouse button."
+                                />
                             </StackPanel>
-                            <ToggleSwitch Grid.Column="1"
-                                          IsChecked="{Binding Settings.MoveWindows, Mode=TwoWay}" />
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding Settings.MoveWindows, Mode=TwoWay}"
+                            />
                         </Grid>
                     </Border>
                     <Border Classes="settings-divider" />
@@ -43,11 +53,15 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Focus on hover" />
-                                <TextBlock Classes="settings-description"
-                                           Text="Activate a window as soon as the pointer enters its preview, without clicking." />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="Activate a window as soon as the pointer enters its preview, without clicking."
+                                />
                             </StackPanel>
-                            <ToggleSwitch Grid.Column="1"
-                                          IsChecked="{Binding Settings.FocusOnHover, Mode=TwoWay}" />
+                            <ToggleSwitch
+                                Grid.Column="1"
+                                IsChecked="{Binding Settings.FocusOnHover, Mode=TwoWay}"
+                            />
                         </Grid>
                     </Border>
                 </StackPanel>
@@ -62,13 +76,17 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="Preview layout" />
-                                <TextBlock Classes="settings-description"
-                                           Text="Forget the saved position and size of every preview." />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="Forget the saved position and size of every preview."
+                                />
                             </StackPanel>
-                            <Button Grid.Column="1"
-                                    VerticalAlignment="Center"
-                                    Content="Reset layout…"
-                                    Command="{Binding ResetLayoutCommand}" />
+                            <Button
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                Content="Reset layout…"
+                                Command="{Binding ResetLayoutCommand}"
+                            />
                         </Grid>
                     </Border>
                     <Border Classes="settings-divider" />
@@ -76,14 +94,18 @@
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="All settings" />
-                                <TextBlock Classes="settings-description"
-                                           Text="Restore the default configuration, including filters, keybinds, the preview layout and screen capture selections." />
+                                <TextBlock
+                                    Classes="settings-description"
+                                    Text="Restore the default configuration, including filters, keybinds, the preview layout and screen capture selections."
+                                />
                             </StackPanel>
-                            <Button Grid.Column="1"
-                                    Classes="danger"
-                                    VerticalAlignment="Center"
-                                    Content="Reset settings…"
-                                    Command="{Binding ResetSettingsCommand}" />
+                            <Button
+                                Grid.Column="1"
+                                Classes="danger"
+                                VerticalAlignment="Center"
+                                Content="Reset settings…"
+                                Command="{Binding ResetSettingsCommand}"
+                            />
                         </Grid>
                     </Border>
                 </StackPanel>

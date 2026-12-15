@@ -7,10 +7,10 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Avalonia" Version="12.0.5" />
+        <PackageReference Include="Avalonia" Version="12.2.2" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
-        <PackageReference Include="Serilog" Version="4.4.0" />
-        <PackageReference Include="Tmds.DBus" Version="0.94.2" />
+        <PackageReference Include="Serilog" Version="4.4.2" />
+        <PackageReference Include="Tmds.DBus" Version="0.95.2" />
     </ItemGroup>
 
     <!--
@@ -25,11 +25,9 @@
     <PropertyGroup Condition="'$(PipeWireNativeEnabled)' == 'true'">
         <PipeWireNativeSource>$(MSBuildProjectDirectory)/Data/Platform/WindowAccess/PreviewFrames/Pipewire/Native/window_switcher_pipewire.c</PipeWireNativeSource>
         <PipeWireNativeRuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''"
-            >linux-x64</PipeWireNativeRuntimeIdentifier
-        >
+            >linux-x64</PipeWireNativeRuntimeIdentifier>
         <PipeWireNativeRuntimeIdentifier Condition="'$(RuntimeIdentifier)' != ''"
-            >$(RuntimeIdentifier)</PipeWireNativeRuntimeIdentifier
-        >
+            >$(RuntimeIdentifier)</PipeWireNativeRuntimeIdentifier>
         <PipeWireNativeIntermediateDirectory>$(BaseIntermediateOutputPath)$(Configuration)/$(TargetFramework)/$(PipeWireNativeRuntimeIdentifier)/native</PipeWireNativeIntermediateDirectory>
         <PipeWireNativeOutput>$(PipeWireNativeIntermediateDirectory)/libwindowswitcher-pipewire.so</PipeWireNativeOutput>
         <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);GetPipeWireNativeBuildOutput</TargetsForTfmSpecificBuildOutput>

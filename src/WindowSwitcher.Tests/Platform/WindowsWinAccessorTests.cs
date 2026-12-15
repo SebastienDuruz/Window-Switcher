@@ -149,8 +149,7 @@ public sealed class WindowsWinAccessorTests
                     + "$form.ShowInTaskbar = $true; "
                     + "[System.Windows.Forms.Application]::Run($form)"
             );
-            Process process =
-                Process.Start(startInfo)
+            Process process = Process.Start(startInfo)
                 ?? throw new InvalidOperationException("PowerShell could not be started.");
             return new HelperWindowProcess(process, title);
         }

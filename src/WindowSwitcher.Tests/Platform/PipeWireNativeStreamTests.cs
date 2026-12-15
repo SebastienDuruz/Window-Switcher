@@ -58,17 +58,8 @@ public sealed class PipeWireNativeStreamTests
         using PipeWireNativeStream sut = CreateSut(out _, width: 4, height: 4);
         byte[] buffer = new byte[64];
 
-        WithPinned(
-            buffer,
-            source =>
-                SendCpuFrame(
-                    sut,
-                    source,
-                    accessibleSize,
-                    (uint)width,
-                    (uint)height,
-                    PixelFormat.Bgra
-                )
+        WithPinned(buffer, source =>
+            SendCpuFrame(sut, source, accessibleSize, (uint)width, (uint)height, PixelFormat.Bgra)
         );
 
         Assert.Null(await TryReadOneAsync(sut));
