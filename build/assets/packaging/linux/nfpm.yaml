@@ -1,0 +1,99 @@
+# nFPM configuration shared by the .deb, .rpm and pacman packages (https://nfpm.goreleaser.com).
+# Build.cs sets PACKAGE_VERSION and PACKAGE_ROOT, the staged file tree copied as is into the packages.
+name: windowswitcher
+arch: amd64
+platform: linux
+version: ${PACKAGE_VERSION}
+release: "1"
+section: utils
+priority: optional
+maintainer: Sébastien Duruz <SebastienDuruz@users.noreply.github.com>
+homepage: https://github.com/SebastienDuruz/Window-Switcher
+license: GPL-3.0-or-later
+description: |
+  Keep selected windows visible as live previews
+  Window Switcher keeps selected application windows visible as live,
+  always-on-top previews and lets you activate them with one click or a
+  global shortcut.
+
+contents:
+  - src: ${PACKAGE_ROOT}
+    dst: /
+    type: tree
+    expand: true
+
+# The .NET runtime is bundled. It still loads ICU and OpenSSL from the system, and Avalonia loads the
+# X11, OpenGL and fontconfig libraries. PipeWire and the portal are only needed by Wayland previews.
+overrides:
+  deb:
+    depends:
+      - libc6
+      - libgcc-s1
+      - libstdc++6
+      # The ICU package name carries its version: add the new one when Debian or Ubuntu updates ICU.
+      - libicu78 | libicu77 | libicu76 | libicu74 | libicu72 | libicu70
+      - libssl3t64 | libssl3
+      - libfontconfig1
+      - libegl1
+      - libgl1
+      - libice6
+      - libsm6
+      - libx11-6
+      - libxcomposite1
+      - libxcursor1
+      - libxdamage1
+      - libxext6
+      - libxfixes3
+      - libxi6
+      - libxrandr2
+      - libxrender1
+    recommends:
+      - libpipewire-0.3-0t64 | libpipewire-0.3-0
+      - xdg-desktop-portal
+  rpm:
+    depends:
+      - glibc
+      - libgcc
+      - libstdc++
+      - libicu
+      - openssl-libs
+      - fontconfig
+      - libglvnd-egl
+      - libglvnd-glx
+      - libICE
+      - libSM
+      - libX11
+      - libXcomposite
+      - libXcursor
+      - libXdamage
+      - libXext
+      - libXfixes
+      - libXi
+      - libXrandr
+      - libXrender
+    recommends:
+      - pipewire-libs
+      - xdg-desktop-portal
+  archlinux:
+    depends:
+      - glibc
+      - gcc-libs
+      - icu
+      - openssl
+      - fontconfig
+      - libglvnd
+      - libice
+      - libsm
+      - libx11
+      - libxcomposite
+      - libxcursor
+      - libxdamage
+      - libxext
+      - libxfixes
+      - libxi
+      - libxrandr
+      - libxrender
+    # Written as optdepend entries.
+    recommends:
+      - "libpipewire: Wayland window previews"
+      - "xdg-desktop-portal: Wayland window previews"

@@ -168,7 +168,7 @@ public sealed class GitHubAppUpdateServiceTests
     }
 
     [Fact]
-    public async Task LaunchUpdateAsync_PrefersAssetDownloadUrl_WhenAvailable()
+    public async Task LaunchUpdateAsync_OpensReleasePageOnLinuxAndAssetElsewhere_WhenBothAreAvailable()
     {
         var launcher = new CapturingLauncher();
         var sut = new GitHubAppUpdateService(
@@ -190,7 +190,12 @@ public sealed class GitHubAppUpdateServiceTests
 
         Assert.True(launchResult.Launched);
         Assert.False(launchResult.ShouldCloseApplication);
-        Assert.Equal("https://example.invalid/download.exe", launcher.LastTarget);
+        Assert.Equal(
+            OperatingSystem.IsLinux()
+                ? "https://example.invalid/release"
+                : "https://example.invalid/download.exe",
+            launcher.LastTarget
+        );
     }
 
     [Theory]

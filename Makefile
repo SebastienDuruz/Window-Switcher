@@ -11,7 +11,7 @@ BUILD_TELEMETRY_ARGUMENTS := $(BUILD_SENTRY_ARGUMENT) --distribution-channel $(T
 BUILD_SCRIPT := ./build/build.sh
 PACKAGE_PROJECTS := src/WindowSwitcher.Lib/WindowSwitcher.Lib.csproj $(APP_PROJECT) $(TEST_PROJECT)
 
-.PHONY: help restore build run test test-no-build coverage clean format format-check update-packages artifacts appimage installer mockup-svg
+.PHONY: help restore build run test test-no-build coverage clean format format-check update-packages artifacts appimage deb rpm pacman linux-packages installer mockup-svg
 
 help:
 	@echo "Window Switcher development commands"
@@ -28,6 +28,10 @@ help:
 	@echo "  make update-packages Update every NuGet package and local .NET tool to its latest stable version"
 	@echo "  make mockup-svg    Regenerate the README images from docs/mock-up"
 	@echo "  make appimage      Build the Linux AppImage with the packaging build"
+	@echo "  make deb           Build the Debian/Ubuntu .deb package"
+	@echo "  make rpm           Build the Fedora .rpm package"
+	@echo "  make pacman        Build the Arch Linux pacman package"
+	@echo "  make linux-packages Build the .deb, .rpm and pacman packages"
 	@echo "  make installer     Build the Windows installer (requires makensis)"
 	@echo "  make artifacts     Build every artifact the current host supports"
 	@echo ""
@@ -86,6 +90,18 @@ mockup-svg:
 
 appimage:
 	$(BUILD_SCRIPT) --target AppImage $(BUILD_TELEMETRY_ARGUMENTS)
+
+deb:
+	$(BUILD_SCRIPT) --target Deb $(BUILD_TELEMETRY_ARGUMENTS)
+
+rpm:
+	$(BUILD_SCRIPT) --target Rpm $(BUILD_TELEMETRY_ARGUMENTS)
+
+pacman:
+	$(BUILD_SCRIPT) --target Pacman $(BUILD_TELEMETRY_ARGUMENTS)
+
+linux-packages:
+	$(BUILD_SCRIPT) --target LinuxPackages $(BUILD_TELEMETRY_ARGUMENTS)
 
 installer:
 	$(BUILD_SCRIPT) --target Installer $(BUILD_TELEMETRY_ARGUMENTS)

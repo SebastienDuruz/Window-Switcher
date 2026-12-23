@@ -12,7 +12,7 @@ sealed class BuildOptions
           --root <path>                       Repository root (default: searched from the current directory)
           --configuration <name>              Build configuration (default: Release)
           --version <x.y.z>                   Version override (default: WindowSwitcherVersion in Directory.Build.props)
-          --self-contained [true|false]       Embed the .NET runtime (default: true, required by AppImage)
+          --self-contained [true|false]       Embed the .NET runtime (default: true, required by Linux artifacts)
           --enable-sentry-telemetry [true|false]
                                               Compile Sentry telemetry into the application (default: true)
           --distribution-channel <name>       Distribution channel telemetry label (default: source)
@@ -23,8 +23,10 @@ sealed class BuildOptions
           --linux-publish-dir <path>          Linux publish output directory (emptied before publishing)
           --installer-out-dir <path>          Installer output directory
           --app-image-out-dir <path>          AppImage output directory
+          --packages-out-dir <path>           .deb, .rpm and pacman output directory
           --makensis-path <path>              Explicit makensis executable
           --app-image-tool-path <path>        Explicit appimagetool executable
+          --nfpm-path <path>                  Explicit nfpm executable
           -h, --help                          Show this help
         """;
 
@@ -45,7 +47,7 @@ sealed class BuildOptions
 
     /// <summary>
     /// Whether published binaries embed the .NET runtime. Enabled by default so packaged
-    /// builds start on machines without .NET installed; the AppImage target requires it.
+    /// builds start on machines without .NET installed; the Linux artifact targets require it.
     /// </summary>
     public bool SelfContained { get; init; }
 
@@ -61,7 +63,7 @@ sealed class BuildOptions
     /// <summary>Windows RID used for installer publish output.</summary>
     public required string WindowsRuntime { get; init; }
 
-    /// <summary>Linux RID used for AppImage publish output.</summary>
+    /// <summary>Linux RID used for the publish output of the Linux artifacts.</summary>
     public required string LinuxRuntime { get; init; }
 
     /// <summary>Optional override for Windows publish directory.</summary>
@@ -76,11 +78,17 @@ sealed class BuildOptions
     /// <summary>Optional override for AppImage output directory.</summary>
     public string? AppImageOutDir { get; init; }
 
+    /// <summary>Optional override for the .deb, .rpm and pacman output directory.</summary>
+    public string? PackagesOutDir { get; init; }
+
     /// <summary>Optional explicit path to makensis.</summary>
     public string? MakensisPath { get; init; }
 
     /// <summary>Optional explicit path to appimagetool.</summary>
     public string? AppImageToolPath { get; init; }
+
+    /// <summary>Optional explicit path to nfpm.</summary>
+    public string? NfpmPath { get; init; }
 
     /// <summary>
     /// Parses command-line arguments and applies the defaults of every missing option.
@@ -110,8 +118,10 @@ sealed class BuildOptions
             LinuxPublishDir = TakePath("linux-publish-dir"),
             InstallerOutDir = TakePath("installer-out-dir"),
             AppImageOutDir = TakePath("app-image-out-dir"),
+            PackagesOutDir = TakePath("packages-out-dir"),
             MakensisPath = TakePath("makensis-path"),
             AppImageToolPath = TakePath("app-image-tool-path"),
+            NfpmPath = TakePath("nfpm-path"),
         };
 
         if (values.Count > 0)

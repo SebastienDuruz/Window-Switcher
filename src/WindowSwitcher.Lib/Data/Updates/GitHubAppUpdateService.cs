@@ -189,9 +189,15 @@ public sealed class GitHubAppUpdateService : IAppUpdateService
                 .ConfigureAwait(false);
         }
 
-        string? launchTarget = !string.IsNullOrWhiteSpace(updateCheckResult.AssetDownloadUrl)
-            ? updateCheckResult.AssetDownloadUrl
-            : updateCheckResult.ReleasePageUrl;
+        // The Linux asset is the AppImage. An app that does not run from one may come from a .deb, .rpm or
+        // pacman package, so the release page lets the user pick the matching format.
+        bool preferReleasePage =
+            OperatingSystem.IsLinux()
+            && !string.IsNullOrWhiteSpace(updateCheckResult.ReleasePageUrl);
+        string? launchTarget =
+            !preferReleasePage && !string.IsNullOrWhiteSpace(updateCheckResult.AssetDownloadUrl)
+                ? updateCheckResult.AssetDownloadUrl
+                : updateCheckResult.ReleasePageUrl;
         if (string.IsNullOrWhiteSpace(launchTarget))
             return new UpdateLaunchResult { Message = "No update launch target is available." };
 

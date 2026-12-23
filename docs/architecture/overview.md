@@ -11,7 +11,7 @@ Read this page first, then the page of the area you are changing (see the [docum
 | `WindowSwitcher` | `src/WindowSwitcher/` | Avalonia UI: windows, views, view models, UI services, composition root, logging and telemetry setup. `WinExe`. |
 | `WindowSwitcher.Lib` | `src/WindowSwitcher.Lib/` | Everything that talks to the operating system: window access, preview capture, global keyboard, configuration file, updates, platform diagnostics. Also builds the native PipeWire adapter (`libwindowswitcher-pipewire.so`) on Linux. |
 | `WindowSwitcher.Tests` | `src/WindowSwitcher.Tests/` | xUnit v3 unit and integration tests for both projects (`InternalsVisibleTo` is granted by both). |
-| `_build` | `build/` | Console app that produces the Windows installer and the Linux AppImage. See [Build and packaging](../development/build-and-packaging.md). |
+| `_build` | `build/` | Console app that produces the Windows installer, the Linux AppImage, and the `.deb`, `.rpm` and pacman packages. See [Build and packaging](../development/build-and-packaging.md). |
 
 Dependency direction: `WindowSwitcher` → `WindowSwitcher.Lib`. The Lib never references the UI project. Tests reference both.
 

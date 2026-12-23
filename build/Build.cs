@@ -1,10 +1,14 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Formats.Tar;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Xml.Linq;
 
 /// <summary>
 /// Packaging build entrypoint for Window Switcher.
-/// Produces the Windows NSIS installer on Windows or Linux, and the AppImage on Linux.
+/// Produces the Windows NSIS installer on Windows or Linux, and the AppImage, .deb, .rpm and pacman
+/// packages on Linux.
 /// </summary>
 sealed class Build
 {
@@ -12,6 +16,11 @@ sealed class Build
 
     private const string AppImageUpdateInformation =
         "gh-releases-zsync|SebastienDuruz|Window-Switcher|latest|WindowSwitcher-*-x86_64.AppImage.zsync";
+
+    // Update both values together: the checksum is the one GitHub reports for the release asset.
+    private const string NfpmVersion = "2.49.2";
+    private const string NfpmArchiveSha256 =
+        "494554fc9105c0bcea5c5e8e6cb9b4ac155ff5b22f27501c9e9e8d8803ca1c15";
 
     readonly BuildOptions options;
     readonly IReadOnlyList<BuildTarget> targets;
@@ -62,8 +71,13 @@ sealed class Build
             new("Installer", "Builds the NSIS installer from the Windows publish output.", TargetHost.Any, ["PublishWindows"], Synchronous(BuildInstaller)),
             new("PublishLinux", "Publishes the application for the Linux runtime.", TargetHost.Linux, ["Compile"], Synchronous(PublishLinux)),
             new("AppImage", "Packages the AppImage and its zsync file from the Linux publish output.", TargetHost.Linux, ["PublishLinux"], PackageAppImageAsync),
+            new("LinuxPackageRoot", "Stages the file tree shared by the Linux packages.", TargetHost.Linux, ["PublishLinux"], Synchronous(StageLinuxPackageRoot)),
+            new("Deb", "Packages the Debian/Ubuntu .deb.", TargetHost.Linux, ["LinuxPackageRoot"], () => PackageLinuxAsync("deb", "deb")),
+            new("Rpm", "Packages the Fedora .rpm.", TargetHost.Linux, ["LinuxPackageRoot"], () => PackageLinuxAsync("rpm", "rpm")),
+            new("Pacman", "Packages the Arch Linux pacman package.", TargetHost.Linux, ["LinuxPackageRoot"], () => PackageLinuxAsync("archlinux", "pkg.tar.zst")),
+            new("LinuxPackages", "Produces the .deb, .rpm and pacman packages.", TargetHost.Linux, ["Deb", "Rpm", "Pacman"], null),
             new("WindowsArtifacts", "Produces the Windows artifacts.", TargetHost.Any, ["Installer"], null),
-            new("LinuxArtifacts", "Produces the Linux artifacts.", TargetHost.Linux, ["AppImage"], null),
+            new("LinuxArtifacts", "Produces the Linux artifacts.", TargetHost.Linux, ["AppImage", "LinuxPackages"], null),
             new("Artifacts", "Produces every artifact the current host can build (default).", TargetHost.Any, ["WindowsArtifacts", "LinuxArtifacts"], null),
         ];
     }
@@ -93,6 +107,8 @@ sealed class Build
     string EffectiveLinuxPublishDir => options.LinuxPublishDir ?? Path.Combine(ArtifactsDirectory, "publish", options.LinuxRuntime);
     string EffectiveInstallerOutDir => options.InstallerOutDir ?? Path.Combine(ArtifactsDirectory, "installer");
     string EffectiveAppImageOutDir => options.AppImageOutDir ?? Path.Combine(ArtifactsDirectory, "appimage");
+    string EffectivePackagesOutDir => options.PackagesOutDir ?? Path.Combine(ArtifactsDirectory, "packages");
+    string LinuxPackageRootDirectory => Path.Combine(EffectivePackagesOutDir, "root");
 
     /// <summary>
     /// Runs the dependencies of a target, then the target itself when it supports the current host.
@@ -294,6 +310,76 @@ sealed class Build
     }
 
     /// <summary>
+    /// Stages the installed file tree shared by the .deb, .rpm and pacman packages: the application in
+    /// <c>/usr/lib/windowswitcher</c>, a command in <c>/usr/bin</c> and the desktop integration files.
+    /// </summary>
+    void StageLinuxPackageRoot()
+    {
+        var root = LinuxPackageRootDirectory;
+        RecreateDirectory(root);
+
+        var bin = Path.Combine(root, "usr", "bin");
+        var application = Path.Combine(root, "usr", "lib", "windowswitcher");
+        var share = Path.Combine(root, "usr", "share");
+        var applications = Path.Combine(share, "applications");
+        var icons = Path.Combine(share, "icons", "hicolor", "256x256", "apps");
+        var licenses = Path.Combine(share, "licenses", "windowswitcher");
+        var metainfo = Path.Combine(share, "metainfo");
+
+        foreach (var directory in new[] { bin, application, applications, icons, licenses, metainfo })
+            Directory.CreateDirectory(directory);
+
+        CopyPublishOutputToAppDir(EffectiveLinuxPublishDir, application);
+        AssertBundledDotNetHost(application);
+
+        File.Copy(Path.Combine(RootDirectory, "LICENSE"), Path.Combine(licenses, "LICENSE"));
+        File.Copy(
+            Path.Combine(RootDirectory, "src", "WindowSwitcher", "Assets", "WS_logo.png"),
+            Path.Combine(icons, "windowswitcher.png"));
+
+        var appDataFileName = $"{AppStreamId}.appdata.xml";
+        File.Copy(Path.Combine(LinuxPackagingDirectory, appDataFileName), Path.Combine(metainfo, appDataFileName));
+
+        // The shared desktop file starts the AppImage entry point, which the packages do not have.
+        const string AppImageExec = "Exec=AppRun";
+        var desktopFileName = $"{AppStreamId}.desktop";
+        var desktopEntry = File.ReadAllText(Path.Combine(LinuxPackagingDirectory, desktopFileName));
+        Ensure(desktopEntry.Contains(AppImageExec), $"'{AppImageExec}' not found in: {desktopFileName}");
+        File.WriteAllText(
+            Path.Combine(applications, desktopFileName),
+            desktopEntry.Replace(AppImageExec, "Exec=WindowSwitcher"));
+
+        NormalizeAppDirPermissions(root);
+        File.CreateSymbolicLink(Path.Combine(bin, "WindowSwitcher"), "../lib/windowswitcher/WindowSwitcher");
+    }
+
+    /// <summary>
+    /// Builds one Linux package from the staged file tree with nFPM.
+    /// </summary>
+    async Task PackageLinuxAsync(string packager, string extension)
+    {
+        var configuration = Path.Combine(LinuxPackagingDirectory, "nfpm.yaml");
+        Ensure(File.Exists(configuration), $"nFPM configuration not found: {configuration}");
+
+        var nfpm = await ResolveNfpmAsync();
+        var outputFile = Path.Combine(
+            EffectivePackagesOutDir,
+            $"WindowSwitcher-{EffectiveVersion}-{ToAppImageArchitecture(options.LinuxRuntime)}.{extension}");
+
+        // A leftover from an earlier build must not hide a package that was not created.
+        File.Delete(outputFile);
+        RunProcess(
+            nfpm,
+            $"package --config \"{configuration}\" --packager {packager} --target \"{outputFile}\"",
+            new Dictionary<string, string>
+            {
+                ["PACKAGE_VERSION"] = EffectiveVersion,
+                ["PACKAGE_ROOT"] = LinuxPackageRootDirectory
+            });
+        Ensure(File.Exists(outputFile), $"Linux package was not created at: {outputFile}");
+    }
+
+    /// <summary>
     /// Resolves makensis from an explicit path, from PATH, or on Windows from the restored NSIS NuGet package.
     /// </summary>
     string ResolveMakensis()
@@ -350,6 +436,49 @@ sealed class Build
 
         MakeExecutable(outputPath);
         return outputPath;
+    }
+
+    /// <summary>
+    /// Resolves nFPM from an explicit path or the pinned GitHub release, verified with its SHA-256.
+    /// </summary>
+    async Task<string> ResolveNfpmAsync()
+    {
+        if (!string.IsNullOrWhiteSpace(options.NfpmPath))
+        {
+            Ensure(File.Exists(options.NfpmPath), $"nfpm not found: {options.NfpmPath}");
+            return options.NfpmPath;
+        }
+
+        var outputPath = Path.Combine(ToolsDirectory, $"nfpm-{NfpmVersion}");
+        if (File.Exists(outputPath))
+            return outputPath;
+
+        Directory.CreateDirectory(ToolsDirectory);
+
+        using var httpClient = new HttpClient();
+        var archive = await httpClient.GetByteArrayAsync(
+            $"https://github.com/goreleaser/nfpm/releases/download/v{NfpmVersion}/nfpm_{NfpmVersion}_Linux_x86_64.tar.gz");
+        var hash = Convert.ToHexString(SHA256.HashData(archive));
+        Ensure(
+            hash.Equals(NfpmArchiveSha256, StringComparison.OrdinalIgnoreCase),
+            $"SHA-256 mismatch for nFPM {NfpmVersion}: expected {NfpmArchiveSha256}, got {hash}");
+
+        await using var gzip = new GZipStream(new MemoryStream(archive), CompressionMode.Decompress);
+        await using var tar = new TarReader(gzip);
+        while (await tar.GetNextEntryAsync() is { } entry)
+        {
+            if (entry.Name != "nfpm")
+                continue;
+
+            // Move the complete file into place so an interrupted extraction is not reused.
+            var temporaryPath = $"{outputPath}.tmp";
+            await entry.ExtractToFileAsync(temporaryPath, overwrite: true);
+            MakeExecutable(temporaryPath);
+            File.Move(temporaryPath, outputPath, overwrite: true);
+            return outputPath;
+        }
+
+        throw new BuildFailedException($"nfpm executable not found in the nFPM {NfpmVersion} archive.");
     }
 
     /// <summary>
@@ -463,7 +592,7 @@ sealed class Build
         var hostResolver = Path.Combine(binaryDirectory, "libhostfxr.so");
         Ensure(
             File.Exists(hostResolver),
-            $"Bundled .NET host not found at: {hostResolver}. The AppImage must be published self-contained; do not pass --self-contained false.");
+            $"Bundled .NET host not found at: {hostResolver}. Linux artifacts must be published self-contained; do not pass --self-contained false.");
     }
 
     /// <summary>
@@ -489,7 +618,7 @@ sealed class Build
         };
 
     /// <summary>
-    /// Maps Linux RID to AppImage architecture string.
+    /// Maps Linux RID to the architecture string of the AppImage and package file names.
     /// </summary>
     static string ToAppImageArchitecture(string runtime)
         => runtime switch
@@ -555,7 +684,7 @@ sealed class Build
     }
 
     /// <summary>
-    /// Recursively copies publish output into an AppDir, excluding NativeAOT debug symbols.
+    /// Recursively copies publish output into an AppDir or package tree, excluding NativeAOT debug symbols.
     /// </summary>
     static void CopyPublishOutputToAppDir(string sourceDirectory, string destinationDirectory)
     {
@@ -592,7 +721,7 @@ sealed class Build
     }
 
     /// <summary>
-    /// Gives every user read access to the AppDir, and execute access to directories and to files
+    /// Gives every user read access to an AppDir or package tree, and execute access to directories and to files
     /// that are executable for their owner (equivalent of <c>chmod -R a+rX</c>). Files copied from the
     /// NuGet cache keep its 0744 mode, which appimagetool reports because other users could not run them.
     /// </summary>

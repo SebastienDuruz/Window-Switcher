@@ -44,8 +44,23 @@ The library is copied to the output and publish folders. `ValidateLinuxRuntimeId
 | `BuildFailedException.cs` | Fails the build with a message. |
 | `assets/installer/WindowSwitcher.nsi` | NSIS installer script. |
 | `assets/packaging/linux/` | `AppRun`, `io.github.SebastienDuruz.WindowSwitcher.desktop`, `io.github.SebastienDuruz.WindowSwitcher.appdata.xml` (AppStream metadata). Both files carry the AppStream component id because appimagetool only finds the metadata at `usr/share/metainfo/<desktop file name>.appdata.xml`; when `appstreamcli` is installed, appimagetool also validates it. |
+| `assets/packaging/linux/nfpm.yaml` | nFPM configuration of the `.deb`, `.rpm` and pacman packages: metadata and per-format dependencies. |
 
-Target chain: `ValidateParameters` → `Restore` → `Compile` → `PublishWindows` → `Installer`; `PublishLinux` (Linux host, checks the ELF binary and the `.so`) → `AppImage` (gives every user read access to the AppDir and execute access to its directories and executable files, like `chmod -R a+rX`, then runs appimagetool with zsync update information `gh-releases-zsync|SebastienDuruz|Window-Switcher|latest|WindowSwitcher-*-x86_64.AppImage.zsync`). `Artifacts` (default) builds everything the host supports. `PublishWindows` asserts the PipeWire `.so` is absent. Outputs go to `build/artifacts/{publish,installer,appimage,tools}`.
+Target chain: `ValidateParameters` → `Restore` → `Compile` → `PublishWindows` → `Installer`; `PublishLinux` (Linux host, checks the ELF binary and the `.so`) → `AppImage` (gives every user read access to the AppDir and execute access to its directories and executable files, like `chmod -R a+rX`, then runs appimagetool with zsync update information `gh-releases-zsync|SebastienDuruz|Window-Switcher|latest|WindowSwitcher-*-x86_64.AppImage.zsync`). `PublishLinux` → `LinuxPackageRoot` → `Deb`, `Rpm`, `Pacman` (grouped by `LinuxPackages`). `Artifacts` (default) builds everything the host supports. `PublishWindows` asserts the PipeWire `.so` is absent. Outputs go to `build/artifacts/{publish,installer,appimage,packages,tools}`.
+
+## Linux packages
+
+`LinuxPackageRoot` stages one file tree in `build/artifacts/packages/root`, and nFPM copies it as is into the three packages:
+
+| Path | Content |
+| --- | --- |
+| `/usr/lib/windowswitcher/` | Self-contained publish output. |
+| `/usr/bin/WindowSwitcher` | Relative symbolic link to the executable. |
+| `/usr/share/{applications,icons,licenses,metainfo}/` | Desktop file (the AppImage's `Exec=AppRun` becomes `Exec=WindowSwitcher`), icon, license, AppStream metadata. |
+
+nFPM is pinned by `NfpmVersion` and `NfpmArchiveSha256` in `Build.cs`; update both together. The packages have no install scripts and are not signed.
+
+Dependencies are declared by hand in `nfpm.yaml`: add an entry for each format when the application loads a new system library. Debian's ICU package name carries its version (`libicu76`), so the list of alternatives needs the new name whenever Debian or Ubuntu updates ICU. The PipeWire library is linked against the glibc of the build machine: build release packages on a distribution at least as old as the oldest one to support.
 
 Keep the installer and AppImage filenames in sync with `GitHubAppUpdateService.SelectAsset`. The integrated updater uses GitHub's SHA-256 asset digest and downloads the complete artifact. The AppImage's `.zsync` remains available for external AppImageUpdate tools. NSIS supports `/S /UPDATEPID=<pid>` for updates launched by the app. The installer waits for that process, checks the registered install directory, and relaunches after a successful update.
 

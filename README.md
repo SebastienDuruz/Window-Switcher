@@ -88,7 +88,7 @@ Window Switcher is GPL-3.0 software. Released builds are published on [GitHub Re
 | Operating system | Recommended route |
 | --- | --- |
 | Windows | Download the installer from [GitHub Releases](https://github.com/SebastienDuruz/Window-Switcher/releases), or [build from source](#build-from-source). |
-| Linux | [Install the Linux dependencies](#linux-runtime-dependencies), then download the AppImage from [GitHub Releases](https://github.com/SebastienDuruz/Window-Switcher/releases) or [build from source](#build-from-source). The AppImage supports delta updates through AppImageUpdate. |
+| Linux | [Install the Linux dependencies](#linux-runtime-dependencies), then download the AppImage from [GitHub Releases](https://github.com/SebastienDuruz/Window-Switcher/releases) or [build from source](#build-from-source). The AppImage supports delta updates through AppImageUpdate. On Debian/Ubuntu, Fedora, and Arch Linux, you can [install a package](#linux-packages) instead. |
 
 > [!IMPORTANT]
 > Released builds and source builds include Sentry by default, without a runtime opt-out. To produce a build without Sentry or any Sentry network traffic, use the [compile-time opt-out](#build-without-sentry).
@@ -219,6 +219,18 @@ runtime (`libpipewire-0.3.so.0`) or the bundled Window Switcher adapter
 fallback.
 
 Source and directly distributed builds use the GitHub release updater. Builds labelled for Microsoft Store report that updates are managed by the store instead.
+
+### Linux packages
+
+Download the file for your distribution from [GitHub Releases](https://github.com/SebastienDuruz/Window-Switcher/releases), then install it with the package manager, which also installs the required libraries:
+
+| Distribution | Command |
+| --- | --- |
+| Debian / Ubuntu | `sudo apt install ./WindowSwitcher-<version>-x86_64.deb` |
+| Fedora | `sudo dnf install ./WindowSwitcher-<version>-x86_64.rpm` |
+| Arch Linux | `sudo pacman -U WindowSwitcher-<version>-x86_64.pkg.tar.zst` |
+
+The package is named `windowswitcher` and adds Window Switcher to the application menu. To update, install the package of the new version the same way. The packages do not change [global-keyboard permissions](#linux-global-keyboard-permissions).
 
 ## Linux setup
 
@@ -457,6 +469,10 @@ Run commands from the repository root:
 | `make update-packages` | `dotnet package update --project <project>` for each project + `dotnet tool update --all --local` | Update every NuGet package and local tool to its latest stable version. |
 | `make mockup-svg` | `python3 scripts/export-mockup-svg.py` | Regenerate the README images from the mock-up. |
 | `make appimage` | `./build/build.sh --target AppImage` | Build the AppImage on Linux. |
+| `make deb` | `./build/build.sh --target Deb` | Build the Debian/Ubuntu package on Linux. |
+| `make rpm` | `./build/build.sh --target Rpm` | Build the Fedora package on Linux. |
+| `make pacman` | `./build/build.sh --target Pacman` | Build the Arch Linux package on Linux. |
+| `make linux-packages` | `./build/build.sh --target LinuxPackages` | Build the three Linux packages. |
 | `make installer` | `./build/build.sh --target Installer` | Build the Windows installer (requires `makensis`). |
 | `make artifacts` | `./build/build.sh --target Artifacts` | Build every artifact the current host supports. |
 
@@ -468,7 +484,7 @@ Contributions are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before open
 
 ## Packaging
 
-The release artifacts are produced by a small C# console project in `build/` (`_build.csproj`), started through `build/build.sh` on Linux and `build/build.cmd` on Windows. It has no build framework dependency: each target runs its dependencies first, then itself. A Linux host builds both the AppImage and the Windows installer; a Windows host builds the installer only, because the AppImage needs a Linux toolchain (PipeWire native library, `appimagetool`). Targets the current host cannot build are skipped.
+The release artifacts are produced by a small C# console project in `build/` (`_build.csproj`), started through `build/build.sh` on Linux and `build/build.cmd` on Windows. It has no build framework dependency: each target runs its dependencies first, then itself. A Linux host builds the AppImage, the `.deb`, `.rpm`, and pacman packages, and the Windows installer; a Windows host builds the installer only, because the Linux artifacts need a Linux toolchain (PipeWire native library, `appimagetool`, `nfpm`). Targets the current host cannot build are skipped.
 
 ### Targets
 
@@ -478,7 +494,11 @@ The release artifacts are produced by a small C# console project in `build/` (`_
 | `Compile` | Windows or Linux | Compiled application |
 | `Installer` | Windows or Linux | `build/artifacts/installer/WindowSwitcher-setup-<version>-<x86_64\|arm64>.exe` |
 | `AppImage` | Linux | `build/artifacts/appimage/WindowSwitcher-<version>-x86_64.AppImage` and matching `.AppImage.zsync` |
-| `Artifacts` | Windows or Linux | Installer and, on Linux, AppImage (default target) |
+| `Deb` | Linux | `build/artifacts/packages/WindowSwitcher-<version>-x86_64.deb` |
+| `Rpm` | Linux | `build/artifacts/packages/WindowSwitcher-<version>-x86_64.rpm` |
+| `Pacman` | Linux | `build/artifacts/packages/WindowSwitcher-<version>-x86_64.pkg.tar.zst` |
+| `LinuxPackages` | Linux | The three packages above |
+| `Artifacts` | Windows or Linux | Installer and, on Linux, AppImage and packages (default target) |
 
 ### Commands
 
@@ -494,10 +514,13 @@ The release artifacts are produced by a small C# console project in `build/` (`_
 # Linux AppImage
 ./build/build.sh --target AppImage
 
+# .deb, .rpm and pacman packages
+./build/build.sh --target LinuxPackages
+
 # Windows installer, built from Linux
 ./build/build.sh --target Installer
 
-# AppImage and Windows installer
+# Every artifact: AppImage, Linux packages and Windows installer
 ./build/build.sh --target Artifacts
 
 # List targets and options
@@ -508,17 +531,19 @@ Commonly used options:
 
 - `--version <x.y.z>` overrides `WindowSwitcherVersion` for one build.
 - `--enable-sentry-telemetry false` excludes Sentry.
-- `--self-contained false` publishes a framework-dependent build that requires the .NET 10 runtime on the target machine. Packaged builds are self-contained by default, and the AppImage target rejects framework-dependent output.
+- `--self-contained false` publishes a framework-dependent build that requires the .NET 10 runtime on the target machine. Packaged builds are self-contained by default, and the AppImage and Linux package targets reject framework-dependent output.
 
 Run `./build/build.sh --help` (or `./build/build.cmd --help` on Windows) for the complete, up-to-date list, including the build configuration, target runtimes, output and publish folders, build labels, and explicit tool paths.
 
 The installer target uses `makensis` from `PATH`. On Windows it falls back to the restored NSIS NuGet package; on Linux, install the distribution `nsis` package (the NuGet package is not restored on non-Windows hosts). When the Windows installer is built on Linux, the Linux-only PipeWire native library is excluded from the Windows publish output. The AppImage target downloads the current tool from the [`AppImage/appimagetool`](https://github.com/AppImage/appimagetool) release stream to `build/artifacts/tools/`; use `--app-image-tool-path` only to select an explicit tool. This modern tool embeds the current Type 2 AppImage runtime and GitHub Releases update information for AppImageUpdate-compatible delta updates.
 
+The `Deb`, `Rpm`, and `Pacman` targets use [nFPM](https://nfpm.goreleaser.com), so no distribution packaging tool is needed. A pinned version is downloaded to `build/artifacts/tools/` and verified with its SHA-256; use `--nfpm-path` to select an explicit executable. The packages are not signed.
+
 Publish both the versioned `.AppImage` and its matching `.AppImage.zsync` as GitHub Release assets. The embedded `gh-releases-zsync` feed resolves the latest stable release using the `WindowSwitcher-*-x86_64.AppImage.zsync` asset pattern.
 
 Build-labelled `windows_store` packages use store-managed updates instead of the GitHub release updater. Packaging resources live under `build/assets/installer/` and `build/assets/packaging/linux/`; generated artifacts remain under `build/artifacts/`.
 
-For installations running the AppImage or installed with the Windows installer, **Settings > About > Update and restart** downloads the full release asset, verifies its SHA-256, installs it, and restarts Window Switcher. The AppImage's directory must be writable. The Microsoft Store manages updates for its own installations.
+For installations running the AppImage or installed with the Windows installer, **Settings > About > Update and restart** downloads the full release asset, verifies its SHA-256, installs it, and restarts Window Switcher. The AppImage's directory must be writable. The Microsoft Store manages updates for its own installations. Installations from a `.deb`, `.rpm`, or pacman package show **Open downloads**, which opens the release page.
 
 ## Interface mock-up
 
