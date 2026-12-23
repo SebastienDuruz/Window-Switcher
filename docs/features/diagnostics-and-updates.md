@@ -25,11 +25,17 @@ The `window-control` line shows `KWin script` when the composite accessor is act
 
 | Type | File | Behavior |
 | --- | --- | --- |
-| `IAppUpdateService` | `src/WindowSwitcher.Lib/Data/Updates/Abstractions/` | `CheckForUpdatesAsync(currentVersion)` → `UpdateCheckResult`; `LaunchUpdateAsync(result)` → `UpdateLaunchResult`. |
-| `GitHubAppUpdateService` | `Data/Updates/` | `GET https://api.github.com/repos/SebastienDuruz/Window-Switcher/releases/latest`; compares versions (leading `v` and suffixes stripped); picks the asset (Windows: `.exe` with the architecture; Linux x64: `x86_64` `.AppImage`); launches the asset URL or release page with the shell and asks the app to close. Network/HTTP/JSON errors become a message and a warning log. |
+| `IAppUpdateService` | `src/WindowSwitcher.Lib/Data/Updates/Abstractions/` | Checks for a newer version and handles the user-selected update action. The result indicates whether the app needs to close. |
+| `GitHubAppUpdateService` | `Data/Updates/` | Checks the latest stable GitHub release and selects the exact asset name for its version and the current platform and architecture. For integrated updates, it validates the release download URL, downloads the asset to a staging file, and verifies the SHA-256 against GitHub's asset digest before handing off. Other builds or releases without a matching asset open downloads in the browser and keep the app running. |
+| `InstalledUpdate` | `Data/Platform/WindowAccess/Updates/` | Detects the running AppImage through `APPIMAGE` or a Windows executable matching the NSIS installation registry entry. Stages the Linux download alongside the AppImage for atomic replacement. Stages the Windows installer in the user's temporary directory. |
 | `StoreManagedAppUpdateService` | `Data/Updates/` | Always "Updates are managed by Microsoft Store." |
 
 Selection: DI picks the Store service when the assembly metadata `TelemetryDistributionChannel` is `windows_store` (set by the packaging build). Flow: `StartupUpdateNotificationService` waits 10 s, checks, and opens `Settings > About` if an update exists; the About page checks again when shown (throttled to 5 min).
+
+The user selects **Update and restart** to begin. A download failure, missing digest, or checksum mismatch keeps the current app running. Once the verified update is handed off, the app saves its settings and closes:
+
+- **AppImage:** a shell process waits for the app to exit, renames the verified file over the original, and runs it from the same path. The AppImage's directory must be writable. The previous image remains available if the rename fails, and the shell relaunches it.
+- **Windows NSIS:** the installer waits for the old process and acquires the single-instance mutex. It installs into the existing registered directory and relaunches the app on success. If installation cannot complete, NSIS reports the failure and the installer can be run again to repair the installation.
 
 ## Recipes
 

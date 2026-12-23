@@ -466,7 +466,7 @@
                                                 <span class="description">Version 0.18.0 is available.</span>
                                             </span>
                                             <button class="btn" type="button">Check updates</button>
-                                            <button class="btn" type="button">Update</button>
+                                            <button class="btn" type="button">Update and restart</button>
                                         </div>
                                     </div>
                                 </div>
@@ -565,7 +565,7 @@
             <li><strong>Filters</strong>: "Shown windows" matches part of the title, "Hidden windows" the full title; matching ignores case. A row is removed only with its ✕ button; selecting a row does nothing else. <kbd>Enter</kbd> in a text box is the same as "Add".</li>
             <li><strong>Keybinds</strong>: one table, one row per target: the built-in actions (constants of <code>KeybindBuiltInTargets</code>), then the client windows (<code>title (process)</code>, sorted alphabetically). Each shortcut is a chip with its ✕ remove button; "+" opens the capture in the same row ("Press the shortcut…", then the captured keys) with Save and Cancel; only one row captures at a time. A rejected shortcut (duplicate, conflict) keeps the capture open. The status line is green for a success and red for an error. The red banner only appears when global keyboard access has an issue (Linux); its text depends on the diagnostic.</li>
             <li><strong>Files</strong>: "Open" opens the logs folder (<code>StaticData.LogFolder</code>) or the folder that contains <code>config.json</code> (<code>StaticData.DataFolder</code>) in the system file manager. Paths are examples.</li>
-            <li><strong>About</strong>: "Update" is only visible when <code>CanUpdateNow</code> is true. Possible update messages: "Checking for updates...", "Version X is available.", "You are up to date.", "Update check failed: …", "Preparing update...". On Windows, the preview mode reads "Desktop Window Manager (DWM)".</li>
+            <li><strong>About</strong>: "Update and restart" is available for eligible installations when an update is found. Other installations can use "Open downloads". The status shows when an update is downloading and being verified. On Windows, the preview mode reads "Desktop Window Manager (DWM)".</li>
             <li>System values (OS, paths, dependencies) are examples.</li>
         </ul>
     </section>

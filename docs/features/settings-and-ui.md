@@ -73,7 +73,8 @@ All destructive resets are confirmed through `ConfirmationWindow` (`SettingsWind
 - Row context menu: built in code (see [Window discovery](window-discovery-and-filters.md#5-main-list-commands)).
 - Tray (`App.axaml`): click or "Open" → `RestoreFromTray`; "Exit" → `MainWindow.Close()`. Minimizing hides to tray.
 - **Closing the main window quits the application** (see [Startup and composition](../architecture/startup-and-composition.md#shutdown)).
-- `StartupUpdateNotificationService` opens `Settings > About` when an update is found 10 s after startup; `MissingDependencyNotificationService` shows one dialog listing missing Linux dependencies.
+- `StartupUpdateNotificationService` opens `Settings > About` when an update is found 10 s after startup. **Update and restart** downloads and verifies the update before closing the app. **Open downloads** opens a browser for manual updates. See [Updates](diagnostics-and-updates.md#updates).
+- `MissingDependencyNotificationService` shows one dialog listing missing Linux dependencies.
 
 ## Files page
 

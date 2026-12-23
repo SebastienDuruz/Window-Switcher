@@ -36,6 +36,16 @@ public sealed record UpdateCheckResult
     public string? AssetDownloadUrl { get; init; }
 
     /// <summary>
+    /// Release asset digest as reported by GitHub, including its algorithm prefix.
+    /// </summary>
+    public string? AssetDigest { get; init; }
+
+    /// <summary>
+    /// Whether this installation can download and apply its own update.
+    /// </summary>
+    public bool SupportsIntegratedUpdate { get; init; }
+
+    /// <summary>
     /// Optional trimmed release notes text.
     /// </summary>
     public string? ReleaseNotes { get; init; }

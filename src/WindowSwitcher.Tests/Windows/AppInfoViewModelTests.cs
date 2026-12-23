@@ -195,11 +195,16 @@ public sealed class AppInfoViewModelTests
             IsUpdateAvailable = true,
             LatestVersion = "9.0.0",
             AssetDownloadUrl = "https://example.invalid/app",
+            SupportsIntegratedUpdate = true,
         };
         var updates = new FakeAppUpdateService
         {
             CheckResult = checkResult,
-            LaunchResult = new UpdateLaunchResult { Launched = true },
+            LaunchResult = new UpdateLaunchResult
+            {
+                Launched = true,
+                ShouldCloseApplication = true,
+            },
         };
         int shutdownRequests = 0;
         AppInfoViewModel sut = CreateSut(updates, () => shutdownRequests++);
@@ -208,9 +213,29 @@ public sealed class AppInfoViewModelTests
         await sut.UpdateNowCommand.ExecuteAsync(null);
 
         Assert.Same(checkResult, Assert.Single(updates.LaunchedUpdates));
+        Assert.Equal("Update and restart", sut.UpdateActionText);
         Assert.Equal(1, shutdownRequests);
-        Assert.Equal("Update target started. Closing application...", sut.UpdateStatus);
+        Assert.Equal("Update verified. Restarting application...", sut.UpdateStatus);
         Assert.False(sut.IsStartingUpdate);
+    }
+
+    [Fact]
+    public async Task UpdateNowCommand_KeepsApplicationOpen_WhenOpeningDownloads()
+    {
+        var updates = new FakeAppUpdateService
+        {
+            CheckResult = new UpdateCheckResult { IsUpdateAvailable = true },
+            LaunchResult = new UpdateLaunchResult { Launched = true },
+        };
+        int shutdownRequests = 0;
+        AppInfoViewModel sut = CreateSut(updates, () => shutdownRequests++);
+        await sut.CheckForUpdatesAsync(force: true, showUpToDateMessage: true);
+
+        await sut.UpdateNowCommand.ExecuteAsync(null);
+
+        Assert.Equal("Open downloads", sut.UpdateActionText);
+        Assert.Equal("Opened downloads in your browser.", sut.UpdateStatus);
+        Assert.Equal(0, shutdownRequests);
     }
 
     [Fact]

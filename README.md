@@ -518,6 +518,8 @@ Publish both the versioned `.AppImage` and its matching `.AppImage.zsync` as Git
 
 Build-labelled `windows_store` packages use store-managed updates instead of the GitHub release updater. Packaging resources live under `build/assets/installer/` and `build/assets/packaging/linux/`; generated artifacts remain under `build/artifacts/`.
 
+For installations running the AppImage or installed with the Windows installer, **Settings > About > Update and restart** downloads the full release asset, verifies its SHA-256, installs it, and restarts Window Switcher. The AppImage's directory must be writable. The Microsoft Store manages updates for its own installations.
+
 ## Interface mock-up
 
 [`docs/mock-up/index.html`](docs/mock-up/index.html) is an HTML/CSS mock-up of every screen. It is kept in sync with the application and is the starting point for any interface change: update the mock-up first, then the code.

@@ -32,7 +32,7 @@
                         <Button
                             Grid.Column="2"
                             VerticalAlignment="Center"
-                            Content="Update"
+                            Content="{Binding UpdateActionText}"
                             Command="{Binding UpdateNowCommand}"
                             IsVisible="{Binding CanUpdateNow}"
                         />

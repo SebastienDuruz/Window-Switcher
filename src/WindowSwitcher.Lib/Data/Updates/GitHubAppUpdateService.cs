@@ -1,8 +1,11 @@
+using System.Buffers;
 using System.Diagnostics;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using Newtonsoft.Json.Linq;
 using Serilog;
+using WindowSwitcher.Lib.Data.Platform.WindowAccess.Updates;
 using WindowSwitcher.Lib.Data.Updates.Abstractions;
 using WindowSwitcher.Lib.Models;
 
@@ -15,25 +18,32 @@ public sealed class GitHubAppUpdateService : IAppUpdateService
 {
     private const string ReleasesLatestEndpoint =
         "https://api.github.com/repos/SebastienDuruz/Window-Switcher/releases/latest";
+    private const string ReleaseDownloadPath = "/SebastienDuruz/Window-Switcher/releases/download/";
     private const int MaxReleaseNotesLength = 1200;
     private static readonly ILogger Logger = Log.ForContext<GitHubAppUpdateService>();
 
     private readonly HttpClient _httpClient;
     private readonly IUpdateLinkLauncher _updateLinkLauncher;
+    private readonly Func<InstalledUpdate?> _getInstalledUpdate;
 
     /// <summary>
     /// Creates a GitHub-based app update service.
     /// </summary>
     public GitHubAppUpdateService(HttpClient httpClient)
-        : this(httpClient, new ProcessUpdateLinkLauncher()) { }
+        : this(httpClient, new ProcessUpdateLinkLauncher(), InstalledUpdate.Detect) { }
 
-    internal GitHubAppUpdateService(HttpClient httpClient, IUpdateLinkLauncher updateLinkLauncher)
+    internal GitHubAppUpdateService(
+        HttpClient httpClient,
+        IUpdateLinkLauncher updateLinkLauncher,
+        Func<InstalledUpdate?>? getInstalledUpdate = null
+    )
     {
         ArgumentNullException.ThrowIfNull(httpClient);
         ArgumentNullException.ThrowIfNull(updateLinkLauncher);
 
         _httpClient = httpClient;
         _updateLinkLauncher = updateLinkLauncher;
+        _getInstalledUpdate = getInstalledUpdate ?? (() => null);
     }
 
     /// <inheritdoc />
@@ -135,7 +145,8 @@ public sealed class GitHubAppUpdateService : IAppUpdateService
 
             string? releasePageUrl = payload.Value<string>("html_url");
             string? releaseNotes = TrimReleaseNotes(payload.Value<string>("body"));
-            (string? assetName, string? assetUrl) = SelectBestAsset(payload["assets"] as JArray);
+            JObject? asset = SelectAsset(payload["assets"] as JArray, latestRawVersion);
+            string? assetUrl = asset?.Value<string>("browser_download_url");
 
             return new UpdateCheckResult
             {
@@ -144,7 +155,10 @@ public sealed class GitHubAppUpdateService : IAppUpdateService
                 IsUpdateAvailable = true,
                 ReleasePageUrl = releasePageUrl,
                 ReleaseNotes = releaseNotes,
-                AssetName = assetName,
+                AssetName = asset?.Value<string>("name"),
+                AssetDigest = asset?.Value<string>("digest"),
+                SupportsIntegratedUpdate =
+                    assetUrl is not null && _getInstalledUpdate() is not null,
                 AssetDownloadUrl = assetUrl,
                 Message = string.IsNullOrWhiteSpace(assetUrl)
                     ? "Update found but no compatible direct asset was detected."
@@ -154,7 +168,7 @@ public sealed class GitHubAppUpdateService : IAppUpdateService
     }
 
     /// <inheritdoc />
-    public Task<UpdateLaunchResult> LaunchUpdateAsync(
+    public async Task<UpdateLaunchResult> LaunchUpdateAsync(
         UpdateCheckResult updateCheckResult,
         CancellationToken cancellationToken = default
     )
@@ -162,105 +176,190 @@ public sealed class GitHubAppUpdateService : IAppUpdateService
         ArgumentNullException.ThrowIfNull(updateCheckResult);
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (updateCheckResult.SupportsIntegratedUpdate)
+        {
+            InstalledUpdate? installation = _getInstalledUpdate();
+            if (installation is null)
+                return new UpdateLaunchResult
+                {
+                    Message = "The installation could not be located.",
+                };
+
+            return await DownloadAndInstallAsync(updateCheckResult, installation, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         string? launchTarget = !string.IsNullOrWhiteSpace(updateCheckResult.AssetDownloadUrl)
             ? updateCheckResult.AssetDownloadUrl
             : updateCheckResult.ReleasePageUrl;
         if (string.IsNullOrWhiteSpace(launchTarget))
-        {
-            return Task.FromResult(
-                new UpdateLaunchResult
-                {
-                    Launched = false,
-                    ShouldCloseApplication = false,
-                    Message = "No update launch target is available.",
-                }
-            );
-        }
+            return new UpdateLaunchResult { Message = "No update launch target is available." };
 
-        if (_updateLinkLauncher.TryLaunch(launchTarget, out string? launchError))
+        bool launched = _updateLinkLauncher.TryLaunch(launchTarget, out string? launchError);
+        return new UpdateLaunchResult
         {
-            return Task.FromResult(
-                new UpdateLaunchResult
-                {
-                    Launched = true,
-                    ShouldCloseApplication = true,
-                    LaunchTarget = launchTarget,
-                }
-            );
-        }
-
-        return Task.FromResult(
-            new UpdateLaunchResult
-            {
-                Launched = false,
-                ShouldCloseApplication = false,
-                LaunchTarget = launchTarget,
-                Message = launchError ?? "Unable to start update target.",
-            }
-        );
+            Launched = launched,
+            LaunchTarget = launchTarget,
+            Message = launched ? null : launchError ?? "Unable to start update target.",
+        };
     }
 
-    private static (string? Name, string? Url) SelectBestAsset(JArray? assets)
+    private async Task<UpdateLaunchResult> DownloadAndInstallAsync(
+        UpdateCheckResult result,
+        InstalledUpdate installation,
+        CancellationToken cancellationToken
+    )
     {
-        if (assets is null || assets.Count == 0)
-            return (null, null);
-
-        string? runtimeToken = GetRuntimeToken();
-        if (runtimeToken is null)
-            return (null, null);
-
-        string extension = OperatingSystem.IsWindows() ? ".exe" : ".AppImage";
-
-        string? fallbackName = null;
-        string? fallbackUrl = null;
-
-        foreach (JToken token in assets)
+        const string digestPrefix = "sha256:";
+        byte[] expectedHash = new byte[SHA256.HashSizeInBytes];
+        if (
+            result.AssetDigest is not { } digest
+            || !digest.StartsWith(digestPrefix, StringComparison.Ordinal)
+            || Convert.FromHexString(
+                digest.AsSpan(digestPrefix.Length),
+                expectedHash,
+                out _,
+                out int written
+            ) != OperationStatus.Done
+            || written != expectedHash.Length
+        )
         {
-            if (token is not JObject asset)
-                continue;
-
-            string? name = asset.Value<string>("name");
-            string? url = asset.Value<string>("browser_download_url");
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(url))
-                continue;
-
-            if (!name.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            if (name.Contains(runtimeToken, StringComparison.OrdinalIgnoreCase))
+            return new UpdateLaunchResult
             {
-                return (name, url);
-            }
-
-            if (!OperatingSystem.IsLinux())
-            {
-                fallbackName ??= name;
-                fallbackUrl ??= url;
-            }
+                Message = "GitHub did not provide a valid SHA-256 for this update.",
+            };
         }
 
-        return (fallbackName, fallbackUrl);
+        if (
+            !Uri.TryCreate(result.AssetDownloadUrl, UriKind.Absolute, out Uri? url)
+            || url.Scheme != Uri.UriSchemeHttps
+            || url.Host != "github.com"
+            || !url.IsDefaultPort
+            || url.UserInfo.Length != 0
+            || !url.AbsolutePath.StartsWith(ReleaseDownloadPath, StringComparison.Ordinal)
+            || url.Segments.Length != 7
+            || Uri.UnescapeDataString(url.Segments[^1]) != result.AssetName
+            || NormalizeVersionLabel(Uri.UnescapeDataString(url.Segments[^2].TrimEnd('/')))
+                != result.LatestVersion
+        )
+        {
+            return new UpdateLaunchResult
+            {
+                Message = "The download URL does not match the selected GitHub release.",
+            };
+        }
+
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromMinutes(10));
+        CancellationToken downloadToken = timeout.Token;
+        string stagedFile = installation.CreateStagingPath();
+        bool handedOff = false;
+        bool createdFile = false;
+        try
+        {
+            using HttpResponseMessage response = await _httpClient
+                .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, downloadToken)
+                .ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+
+            byte[] actualHash;
+            await using (
+                var file = new FileStream(
+                    stagedFile,
+                    FileMode.CreateNew,
+                    FileAccess.ReadWrite,
+                    FileShare.None,
+                    bufferSize: 81920,
+                    useAsync: true
+                )
+            )
+            {
+                createdFile = true;
+                await response.Content.CopyToAsync(file, downloadToken).ConfigureAwait(false);
+                file.Position = 0;
+                actualHash = await SHA256.HashDataAsync(file, downloadToken).ConfigureAwait(false);
+            }
+
+            if (!actualHash.AsSpan().SequenceEqual(expectedHash))
+            {
+                Logger.Warning("Downloaded update failed SHA-256 verification");
+                return new UpdateLaunchResult
+                {
+                    Message = "The downloaded update failed SHA-256 verification.",
+                };
+            }
+
+            downloadToken.ThrowIfCancellationRequested();
+            installation.Start(stagedFile);
+            handedOff = true;
+            return new UpdateLaunchResult { Launched = true, ShouldCloseApplication = true };
+        }
+        catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            Logger.Warning(ex, "Update download timed out");
+            return new UpdateLaunchResult { Message = "The update download timed out." };
+        }
+        catch (Exception ex)
+            when (ex
+                    is HttpRequestException
+                        or IOException
+                        or UnauthorizedAccessException
+                        or System.ComponentModel.Win32Exception
+                        or InvalidOperationException
+            )
+        {
+            Logger.Warning(ex, "Verified release update could not be prepared or started");
+            return new UpdateLaunchResult
+            {
+                Message =
+                    "Could not download or start the update. Check your connection and installation permissions.",
+            };
+        }
+        finally
+        {
+            if (createdFile && !handedOff)
+            {
+                try
+                {
+                    File.Delete(stagedFile);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Logger.Debug(ex, "Incomplete update download could not be removed");
+                }
+            }
+        }
     }
 
-    private static string? GetRuntimeToken()
+    private static JObject? SelectAsset(JArray? assets, string releaseTag)
     {
-        if (OperatingSystem.IsLinux())
-        {
-            return RuntimeInformation.ProcessArchitecture == Architecture.X64 ? "x86_64" : null;
-        }
+        if (assets is null)
+            return null;
 
-        string architectureToken = RuntimeInformation.ProcessArchitecture switch
+        string version = releaseTag.Trim();
+        if (version.StartsWith("v", StringComparison.OrdinalIgnoreCase))
+            version = version[1..];
+
+        string? expectedName = RuntimeInformation.ProcessArchitecture switch
         {
-            Architecture.Arm64 => "arm64",
-            _ => "x64",
+            Architecture.X64 when OperatingSystem.IsLinux() =>
+                $"WindowSwitcher-{version}-x86_64.AppImage",
+            Architecture.X64 when OperatingSystem.IsWindows() =>
+                $"WindowSwitcher-setup-{version}-x86_64.exe",
+            Architecture.Arm64 when OperatingSystem.IsWindows() =>
+                $"WindowSwitcher-setup-{version}-arm64.exe",
+            _ => null,
         };
 
-        if (OperatingSystem.IsWindows())
-            return RuntimeInformation.ProcessArchitecture == Architecture.Arm64
-                ? "arm64"
-                : "x86_64";
+        if (expectedName is null)
+            return null;
 
-        return architectureToken;
+        return assets
+            .OfType<JObject>()
+            .FirstOrDefault(asset =>
+                asset.Value<string>("name") == expectedName
+                && !string.IsNullOrWhiteSpace(asset.Value<string>("browser_download_url"))
+            );
     }
 
     private static string? TrimReleaseNotes(string? value)

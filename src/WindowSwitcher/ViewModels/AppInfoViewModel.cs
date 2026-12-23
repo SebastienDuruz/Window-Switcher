@@ -47,6 +47,9 @@ public partial class AppInfoViewModel : ObservableObject
     private string _updateStatus = "No update check yet.";
 
     [ObservableProperty]
+    private string _updateActionText = "Open downloads";
+
+    [ObservableProperty]
     private bool _isUpdateAvailable;
 
     [ObservableProperty]
@@ -107,7 +110,7 @@ public partial class AppInfoViewModel : ObservableObject
         CancellationToken cancellationToken = default
     )
     {
-        if (IsCheckingForUpdates)
+        if (IsCheckingForUpdates || IsStartingUpdate)
             return IsUpdateAvailable;
 
         // Avoid frequent network calls when this method is called repeatedly by UI refresh paths.
@@ -133,6 +136,9 @@ public partial class AppInfoViewModel : ObservableObject
 
             IsUpdateAvailable = result.IsUpdateAvailable;
             LatestVersion = result.LatestVersion ?? string.Empty;
+            UpdateActionText = result.SupportsIntegratedUpdate
+                ? "Update and restart"
+                : "Open downloads";
 
             if (result.IsUpdateAvailable)
             {
@@ -173,7 +179,9 @@ public partial class AppInfoViewModel : ObservableObject
         IsStartingUpdate = true;
         try
         {
-            UpdateStatus = "Preparing update...";
+            UpdateStatus = updateCheckResult.SupportsIntegratedUpdate
+                ? "Downloading and verifying the update..."
+                : "Opening downloads...";
             UpdateLaunchResult launchResult = await _appUpdateService
                 .LaunchUpdateAsync(updateCheckResult)
                 .ConfigureAwait(true);
@@ -183,8 +191,15 @@ public partial class AppInfoViewModel : ObservableObject
                 return;
             }
 
-            UpdateStatus = "Update target started. Closing application...";
-            _requestApplicationShutdown();
+            if (launchResult.ShouldCloseApplication)
+            {
+                UpdateStatus = "Update verified. Restarting application...";
+                _requestApplicationShutdown();
+            }
+            else
+            {
+                UpdateStatus = "Opened downloads in your browser.";
+            }
         }
         finally
         {

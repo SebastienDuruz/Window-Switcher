@@ -1226,7 +1226,7 @@ kbd {
                                                 <span class="description">Version 0.18.0 is available.</span>
                                             </span>
                                             <button class="btn" type="button">Check updates</button>
-                                            <button class="btn" type="button">Update</button>
+                                            <button class="btn" type="button">Update and restart</button>
                                         </div>
                                     </div>
                                 </div>

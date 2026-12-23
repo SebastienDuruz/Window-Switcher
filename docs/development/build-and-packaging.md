@@ -47,6 +47,8 @@ The library is copied to the output and publish folders. `ValidateLinuxRuntimeId
 
 Target chain: `ValidateParameters` → `Restore` → `Compile` → `PublishWindows` → `Installer`; `PublishLinux` (Linux host, checks the ELF binary and the `.so`) → `AppImage` (gives every user read access to the AppDir and execute access to its directories and executable files, like `chmod -R a+rX`, then runs appimagetool with zsync update information `gh-releases-zsync|SebastienDuruz|Window-Switcher|latest|WindowSwitcher-*-x86_64.AppImage.zsync`). `Artifacts` (default) builds everything the host supports. `PublishWindows` asserts the PipeWire `.so` is absent. Outputs go to `build/artifacts/{publish,installer,appimage,tools}`.
 
+Keep the installer and AppImage filenames in sync with `GitHubAppUpdateService.SelectAsset`. The integrated updater uses GitHub's SHA-256 asset digest and downloads the complete artifact. The AppImage's `.zsync` remains available for external AppImageUpdate tools. NSIS supports `/S /UPDATEPID=<pid>` for updates launched by the app. The installer waits for that process, checks the registered install directory, and relaunches after a successful update.
+
 ## Formatting and tools
 
 `dotnet-tools.json` pins CSharpier (`make format`, `make format-check`) and ReportGenerator (coverage). `.csharpierrc.json` and `.csharpierignore` configure the formatter.

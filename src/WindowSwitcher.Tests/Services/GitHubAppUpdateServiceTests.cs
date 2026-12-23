@@ -1,6 +1,8 @@
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
+using WindowSwitcher.Lib.Data.Platform.WindowAccess.Updates;
 using WindowSwitcher.Lib.Data.Updates;
 using WindowSwitcher.Lib.Models;
 using Xunit;
@@ -77,6 +79,7 @@ public sealed class GitHubAppUpdateServiceTests
     [InlineData("WindowSwitcher-1.0.0-linux-x64.AppImage")]
     [InlineData("WindowSwitcher-1.0.0-aarch64.AppImage")]
     [InlineData("WindowSwitcher-1.0.0-x86_64.AppImage.zsync")]
+    [InlineData("WindowSwitcher-0.9.0-x86_64.AppImage")]
     public async Task CheckForUpdatesAsync_FallsBackToReleasePage_WhenLinuxAssetIsIncompatible(
         string assetName
     )
@@ -186,8 +189,80 @@ public sealed class GitHubAppUpdateServiceTests
         UpdateLaunchResult launchResult = await sut.LaunchUpdateAsync(updateResult);
 
         Assert.True(launchResult.Launched);
-        Assert.True(launchResult.ShouldCloseApplication);
+        Assert.False(launchResult.ShouldCloseApplication);
         Assert.Equal("https://example.invalid/download.exe", launcher.LastTarget);
+    }
+
+    [Theory]
+    [InlineData("valid", true, true)]
+    [InlineData("incorrect", false, true)]
+    [InlineData(null, false, false)]
+    [InlineData("sha256:1234", false, false)]
+    public async Task LaunchUpdateAsync_InstallsOnlyVerifiedDownloads(
+        string? digestType,
+        bool shouldInstall,
+        bool shouldDownload
+    )
+    {
+        DirectoryInfo stagingDirectory = Directory.CreateTempSubdirectory(
+            "windowswitcher-update-test"
+        );
+        try
+        {
+            const string assetName = "WindowSwitcher-1.0.0-x86_64.AppImage";
+            const string downloadUrl =
+                "https://github.com/SebastienDuruz/Window-Switcher/releases/download/v1.0.0/"
+                + assetName;
+            byte[] payload = Encoding.UTF8.GetBytes("release asset");
+            string? digest = digestType switch
+            {
+                "valid" => $"sha256:{Convert.ToHexString(SHA256.HashData(payload))}",
+                "incorrect" => $"sha256:{new string('0', SHA256.HashSizeInBytes * 2)}",
+                _ => digestType,
+            };
+            int downloadCount = 0;
+            var handler = new StubHttpMessageHandler(request =>
+            {
+                Assert.Equal(downloadUrl, request.RequestUri?.AbsoluteUri);
+                downloadCount++;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(payload),
+                };
+            });
+            string? installedPath = null;
+            var installation = new InstalledUpdate(stagingDirectory.FullName, ".AppImage", path =>
+            {
+                Assert.Equal(payload, File.ReadAllBytes(path));
+                installedPath = path;
+            });
+            var launcher = new CapturingLauncher();
+            using var client = new HttpClient(handler);
+            var sut = new GitHubAppUpdateService(client, launcher, () => installation);
+
+            UpdateLaunchResult result = await sut.LaunchUpdateAsync(
+                new UpdateCheckResult
+                {
+                    IsUpdateAvailable = true,
+                    SupportsIntegratedUpdate = true,
+                    LatestVersion = "1.0.0",
+                    AssetName = assetName,
+                    AssetDownloadUrl = downloadUrl,
+                    AssetDigest = digest,
+                }
+            );
+
+            Assert.Equal(shouldDownload ? 1 : 0, downloadCount);
+            Assert.Equal(shouldInstall, result.Launched);
+            Assert.Equal(shouldInstall, result.ShouldCloseApplication);
+            Assert.Equal(shouldInstall, installedPath is not null);
+            Assert.Null(launcher.LastTarget);
+            Assert.Equal(shouldInstall ? 1 : 0, stagingDirectory.GetFiles().Length);
+        }
+        finally
+        {
+            stagingDirectory.Delete(recursive: true);
+        }
     }
 
     [Fact]

@@ -16,7 +16,7 @@ public sealed record UpdateLaunchResult
     public bool ShouldCloseApplication { get; init; }
 
     /// <summary>
-    /// Target that was launched (asset URL or release page URL).
+    /// Browser URL that was opened for a manual update, if applicable.
     /// </summary>
     public string? LaunchTarget { get; init; }
 
